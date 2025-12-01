@@ -40,13 +40,17 @@ pipeline {
                 archiveArtifacts(artifacts: 'backend/target/sausage-store-0.0.1-SNAPSHOT.jar')
                 archiveArtifacts(artifacts: 'frontend/dist/frontend/*')
             }
-            post {
-                success { 
-                    curl -X POST -H 'Content-type: application/json' \
-                    --data '{"chat_id": "-1003263328596", "text": "Антон Черняков собрал приложение." }' \
-                    https://api.telegram.org/bot5933756043:AAG6cdxMAdOtN3-NQ9sfS4CdpGuS8ilASwA/sendMessage
-                }
-            }             
+        }
+
+        stage('Notify Telegram') {
+            steps {
+                sh '''
+                    curl -X POST \
+                        -H 'Content-Type: application/json' \
+                        --data '{"chat_id": "-1003263328596", "text": "Антон Черняков собрал приложение." }' \
+                        https://api.telegram.org/bot5933756043:AAG6cdxMAdOtN3-NQ9sfS4CdpGuS8ilASwA/sendMessage
+                '''        
+            }
         }
     }
 }
