@@ -1,0 +1,75 @@
+build-backend-code-job:
+  stage: build
+  script:
+    - cd backend
+    - mvn package
+  only:
+    changes:
+      - backend/**/*
+  artifacts:
+    paths:
+      - backend/target/*.jar
+  cache:
+    key: maven-cache
+    paths:
+      - ${CI_PROJECT_DIR}/.m2/repository
+    policy: pull-push
+
+#--------------------------------
+#      Gitlab SAST (Semgrep)
+#--------------------------------
+semgrep-sast:
+  stage: test
+  image: registry.gitlab.com/gitlab-org/security-products/analyzers/semgrep:latest
+  variables:
+    SAST_SCANNER: "semgrep"
+    SEMGREP_RULE_CONFIGS: "auto"
+    COMPILE: "false" 
+    SAST_JAVA_VERSION: "11"
+    MAVEN_REPO_PATH: "${CI_PROJECT_DIR}/.m2/repository"
+  artifacts:
+    reports:
+      sast: gl-sast-report.json
+  needs:
+    - job: build-backend-code-job
+      artifacts: true
+
+#--------------------------------
+#      SonarQube SAST backend
+#--------------------------------
+sonarqube-backend-sast:
+  stage: test
+  image: maven:3.8-openjdk-16  # Образ с Maven и Java 16
+  script:
+    - cd backend
+    - |
+      mvn verify sonar:sonar \
+      -Dsonar.projectKey=${SONAR_PROJECT_KEY_BACK} \
+      -Dsonar.host.url=${SONARQUBE_URL} \
+      -Dsonar.login=${SONAR_LOGIN_BACK} \
+      -Dsonar.projectName=${SONAR_PROJECT_KEY_BACK} \
+      -Dsonar.qualitygate.wait=true
+  needs:
+    - job: build-backend-code-job
+      artifacts: true
+  cache:
+    key: maven-cache
+    paths:
+      - ${CI_PROJECT_DIR}/.m2/repository
+    policy: pull
+    
+telegram-notification-backend:
+  stage: notify
+  script:
+    - |
+      curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
+        -d chat_id=$TELEGRAM_CHAT_ID \
+        -d text="✅ Сборка backend завершена успешно! Артефакт доступен по ссылке: $CI_PROJECT_URL/-/jobs/artifacts/$CI_COMMIT_SHA/download?job=build-backend-code-job"
+  only:
+    variables:
+      - $CI_COMMIT_MESSAGE =~ /send notification/
+    changes:
+      - backend/**/*
+  needs:
+    - job: sonarqube-backend-sast
+      artifacts: true
