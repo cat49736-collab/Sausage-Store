@@ -1,36 +1,7 @@
-# Sausage Store
+## Обнаружение удаленного выполняющегося скрипта
 
-![image](https://user-images.githubusercontent.com/9394918/121517767-69db8a80-c9f8-11eb-835a-e98ca07fd995.png)
+Чтобы обнаружить исходный код удалённого скрипта, я нашёл PID запущенного процесса и посмотрел его открытые файловые дескрипторы в каталоге /proc/<PID>/fd. Там оказался дескриптор, указывающий на файл /opt/script.sh (deleted).
 
+Поскольку ядро Linux хранит содержимое файла до завершения процесса, я смог прочитать исходный код скрипта напрямую через этот файловый дескриптор командой: cat /proc/<PID>/fd/<FD>
 
-## Technologies used
-
-* Frontend – TypeScript, Angular.
-* Backend  – Java 16, Spring Boot, Spring Data.
-* Database – H2.
-
-## Installation guide
-### Backend
-
-Install Java 16 and maven and run:
-
-```bash
-cd backend
-mvn package
-cd target
-java -jar sausage-store-0.0.1-SNAPSHOT.jar
-```
-
-### Frontend
-
-Install NodeJS and npm on your computer and run:
-
-```bash
-cd frontend
-npm install
-npm run build
-npm install -g http-server
-sudo http-server ./dist/frontend/ -p 80 --proxy http://localhost:8080
-```
-
-Then open your browser and go to [http://localhost](http://localhost)
+Таким образом, даже после удаления файла из файловой системы, исходный код выполняемого скрипта можно восстановить, пока процесс остаётся запущенным.
