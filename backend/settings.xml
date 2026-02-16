@@ -7,5 +7,4 @@
         <password>${env.NEXUS_REPO_PASS}</password>
       </server>
     </servers>
-  </settings>
-  
+  </settings>  

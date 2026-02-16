@@ -1,23 +1,74 @@
 stages:
-  - module-pipelines
+  - check-changes
+  - trigger
 
-frontend:
-  stage: module-pipelines
+variables:
+  BACKEND_PATH: "backend/"
+  FRONTEND_PATH: "frontend/"
+
+check-changes:
+  stage: check-changes
+  script:
+    - apk add --no-cache git
+    - |
+      if [ -n "$CI_MERGE_REQUEST_IID" ]; then
+        # Для MR проверяем изменения относительно target branch
+        git fetch origin $CI_MERGE_REQUEST_TARGET_BRANCH_NAME
+        CHANGED_FILES=$(git diff --name-only origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME...HEAD)
+      else
+        # Для обычных коммитов проверяем изменения относительно последнего коммита
+        CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD)
+      fi
+      
+      echo "$CHANGED_FILES" > changed_files.txt
+      
+      BACKEND_CHANGED=false
+      FRONTEND_CHANGED=false
+      
+      if echo "$CHANGED_FILES" | grep -q "^$BACKEND_PATH"; then
+        BACKEND_CHANGED=true
+      fi
+      
+      if echo "$CHANGED_FILES" | grep -q "^$FRONTEND_PATH"; then
+        FRONTEND_CHANGED=true
+      fi
+      
+      echo "BACKEND_CHANGED=$BACKEND_CHANGED" >> build.env
+      echo "FRONTEND_CHANGED=$FRONTEND_CHANGED" >> build.env
+      
+      echo "Backend changed: $BACKEND_CHANGED"
+      echo "Frontend changed: $FRONTEND_CHANGED"
+      
+      if [ "$BACKEND_CHANGED" = "false" ] && [ "$FRONTEND_CHANGED" = "false" ]; then
+        echo "No changes in backend or frontend"
+        exit 0
+      fi
+  artifacts:
+    reports:
+      dotenv: build.env
+    paths:
+      - changed_files.txt
+
+trigger-backend:
+  stage: trigger
+  needs: ["check-changes"]
+  variables:
+    BACKEND_CHANGED: ${BACKEND_CHANGED}
   trigger:
-    include:
-      - local: "/frontend/.gitlab-ci.yml"
+    include: backend/.gitlab-ci.yml
     strategy: depend
-  only:
-    changes:
-      - frontend/**/*
+  rules:
+    - if: $BACKEND_CHANGED == "true"
+      when: always
 
-backend:
-  stage: module-pipelines
+trigger-frontend:
+  stage: trigger
+  needs: ["check-changes"]
+  variables:
+    FRONTEND_CHANGED: ${FRONTEND_CHANGED}
   trigger:
-    include:
-      - local: "/backend/.gitlab-ci.yml"
+    include: frontend/.gitlab-ci.yml
     strategy: depend
-  only:
-    changes:
-      - backend/**/*
-
+  rules:
+    - if: $FRONTEND_CHANGED == "true"
+      when: always
