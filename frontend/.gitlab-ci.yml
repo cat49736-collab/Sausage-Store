@@ -245,3 +245,4 @@ rollback-frontend:
   environment:
     name: production/frontend
     action: stop
+
