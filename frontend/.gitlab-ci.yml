@@ -25,13 +25,19 @@ release:
   script:
     - tar czvf sausage-store-${VERSION}.tar.gz frontend/dist
     - curl -v -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" --upload-file sausage-store-${VERSION}.tar.gz ${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz
-
+  artifacts:
+    paths:
+      - sausage-store-${VERSION}.tar.gz
+        
 deploy:
   stage: deploy
+  needs:
+    - job: release
+      artifacts: true
   script:
     - rm -rf /var/www/sausage-store/*
     - tar -xzf sausage-store-${VERSION}.tar.gz -C /var/www/sausage-store/
-    - systemctl restart sausage-frontend
+    - systemctl restart frontend.service
   environment:
     name: production
     url: http://localhost
