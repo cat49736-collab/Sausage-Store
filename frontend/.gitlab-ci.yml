@@ -1,4 +1,12 @@
 # /frontend/.gitlab-ci.yml
+before_script:
+  - echo "=== Debug: Frontend pipeline started ==="
+  - echo "FRONTEND_CHANGED = $FRONTEND_CHANGED"
+  - echo "NEXUS_REPO_USER = $NEXUS_REPO_USER"
+  - echo "NEXUS_REPO_URL = $NEXUS_REPO_URL"
+  - echo "NEXUS_REPO_FRONTEND_NAME = $NEXUS_REPO_FRONTEND_NAME"
+  - apk add --no-cache curl
+    
 stages:
   - build
   - deploy

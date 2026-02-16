@@ -1,4 +1,12 @@
 # /backend/.gitlab-ci.yml
+before_script:
+  - echo "=== Debug: Backend pipeline started ==="
+  - echo "BACKEND_CHANGED = $BACKEND_CHANGED"
+  - echo "NEXUS_REPO_USER = $NEXUS_REPO_USER"
+  - echo "NEXUS_REPO_URL = $NEXUS_REPO_URL"
+  - echo "NEXUS_REPO_BACKEND_NAME = $NEXUS_REPO_BACKEND_NAME"
+  - apk add --no-cache curl maven openjdk11
+
 stages:
   - build
   - deploy

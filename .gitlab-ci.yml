@@ -25,42 +25,31 @@ check-changes:
       
       echo "=== Changed files ==="
       echo "$CHANGED_FILES"
-      
-      BACKEND_CHANGED="false"
-      FRONTEND_CHANGED="false"
-      
+  
+      # Создаем маркерные файлы для изменений
       if echo "$CHANGED_FILES" | grep -q "^$BACKEND_PATH"; then
-        BACKEND_CHANGED="true"
+        touch backend-changed
+        echo "Backend changed: true"
+      else
+        echo "Backend changed: false"
       fi
       
       if echo "$CHANGED_FILES" | grep -q "^$FRONTEND_PATH"; then
-        FRONTEND_CHANGED="true"
+        touch frontend-changed
+        echo "Frontend changed: true"
+      else
+        echo "Frontend changed: false"
       fi
-      
-      echo "=== Creating build.env ==="
-      echo "BACKEND_CHANGED=$BACKEND_CHANGED" > build.env
-      echo "FRONTEND_CHANGED=$FRONTEND_CHANGED" >> build.env
-      
-      echo "Backend changed: $BACKEND_CHANGED"
-      echo "Frontend changed: $FRONTEND_CHANGED"
-      echo "=== build.env content ==="
-      cat build.env
-      
-      if [ "$BACKEND_CHANGED" = "false" ] && [ "$FRONTEND_CHANGED" = "false" ]; then
-        echo "No changes in backend or frontend"
-        exit 0
-      fi
+
   artifacts:
     paths:
-      - build.env
-    reports:
-      dotenv: build.env
+      - backend-changed
+      - frontend-changed
 
 trigger-backend:
   stage: trigger
   needs: ["check-changes"]
   variables:
-    BACKEND_CHANGED: ${BACKEND_CHANGED}
     NEXUS_REPO_USER: ${NEXUS_REPO_USER}
     NEXUS_REPO_PASS: ${NEXUS_REPO_PASS}
     NEXUS_REPO_URL: ${NEXUS_REPO_URL}
@@ -70,13 +59,13 @@ trigger-backend:
     include: backend/.gitlab-ci.yml
     strategy: depend
   rules:
-    - if: $BACKEND_CHANGED == "true"
-
+    - exists:
+        - backend-changed
+        
 trigger-frontend:
   stage: trigger
   needs: ["check-changes"]
   variables:
-    FRONTEND_CHANGED: ${FRONTEND_CHANGED}
     NEXUS_REPO_USER: ${NEXUS_REPO_USER}
     NEXUS_REPO_PASS: ${NEXUS_REPO_PASS}
     NEXUS_REPO_URL: ${NEXUS_REPO_URL}
@@ -86,4 +75,5 @@ trigger-frontend:
     include: frontend/.gitlab-ci.yml
     strategy: depend
   rules:
-    - if: $FRONTEND_CHANGED == "true"
+    - exists:
+        - frontend-changed          
