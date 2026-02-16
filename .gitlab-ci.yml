@@ -19,6 +19,9 @@ check-changes:
         CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD)
       fi
       
+      echo "=== Changed files ==="
+      echo "$CHANGED_FILES"
+      
       BACKEND_CHANGED="false"
       FRONTEND_CHANGED="false"
       
@@ -30,17 +33,22 @@ check-changes:
         FRONTEND_CHANGED="true"
       fi
       
-      echo "BACKEND_CHANGED=$BACKEND_CHANGED" >> build.env
+      echo "=== Creating build.env ==="
+      echo "BACKEND_CHANGED=$BACKEND_CHANGED" > build.env
       echo "FRONTEND_CHANGED=$FRONTEND_CHANGED" >> build.env
       
       echo "Backend changed: $BACKEND_CHANGED"
       echo "Frontend changed: $FRONTEND_CHANGED"
+      echo "=== build.env content ==="
+      cat build.env
       
       if [ "$BACKEND_CHANGED" = "false" ] && [ "$FRONTEND_CHANGED" = "false" ]; then
         echo "No changes in backend or frontend"
         exit 0
       fi
   artifacts:
+    paths:
+      - build.env
     reports:
       dotenv: build.env
 

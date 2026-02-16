@@ -6,7 +6,7 @@ stages:
 
 variables:
   APP_NAME: "sausage-store"
-  APP_PORT: "8080"
+  APP_PORT: "3000"
 
 before_script:
   - apk add --no-cache nodejs npm curl
@@ -14,62 +14,122 @@ before_script:
 build-frontend:
   stage: build
   script:
+    - echo "=== Starting frontend build ==="
+    - pwd
+    - ls -la
     - cd frontend
+    - echo "=== Inside frontend directory ==="
+    - pwd
+    - ls -la
+    
+    # Установка зависимостей
+    - echo "=== Installing dependencies ==="
     - npm install
-    - npm run build:prod
+    
+    # Сборка проекта
+    - echo "=== Building project ==="
+    - npm run build:prod || npm run build
+    
+    # Получение версии
+    - echo "=== Getting version ==="
     - |
-      VERSION=$(node -p "require('./package.json').version")
-      echo "VERSION=$VERSION" > ../build.env  # Сохраняем в корень проекта
-      echo "Building frontend version: $VERSION"
-      
-      # Определяем путь к собранным файлам
-      if [ -d "dist/frontend" ]; then
-        BUILD_PATH="dist/frontend"
-      elif [ -d "dist" ]; then
-        BUILD_PATH="dist"
+      if [ -f "package.json" ]; then
+        VERSION=$(node -p "require('./package.json').version")
+        echo "VERSION=$VERSION"
       else
-        echo "Build directory not found!"
+        echo "package.json not found!"
         exit 1
       fi
-      
-      # Создание архива
-      tar -czvf ../${APP_NAME}-${VERSION}.tar.gz -C ${BUILD_PATH} .  # Сохраняем в корень
-      
-      # Загрузка в Nexus
-      cd ..  # Возвращаемся в корень для загрузки
+    
+    # Создание build.env в корне
+    - echo "=== Creating build.env ==="
+    - echo "VERSION=$VERSION" > ../build.env
+    - cat ../build.env
+    
+    # Определение пути сборки
+    - echo "=== Checking build path ==="
+    - |
+      if [ -d "dist/frontend" ]; then
+        BUILD_PATH="dist/frontend"
+        echo "Build path: dist/frontend"
+      elif [ -d "dist" ]; then
+        BUILD_PATH="dist"
+        echo "Build path: dist"
+      else
+        echo "Build directory not found!"
+        echo "Current directory contents:"
+        ls -la
+        exit 1
+      fi
+    
+    # Создание архива в корне
+    - echo "=== Creating archive ==="
+    - cd ..
+    - pwd
+    - tar -czvf ${APP_NAME}-${VERSION}.tar.gz -C frontend/${BUILD_PATH} .
+    - ls -la ${APP_NAME}-${VERSION}.tar.gz
+    
+    # Загрузка в Nexus
+    - echo "=== Uploading to Nexus ==="
+    - |
       curl -v -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
         --upload-file ${APP_NAME}-${VERSION}.tar.gz \
         "${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${APP_NAME}/${VERSION}/${APP_NAME}-${VERSION}.tar.gz"
+    
+    - echo "=== Build completed successfully ==="
   artifacts:
     paths:
-      - ${APP_NAME}-*.tar.gz  # Ищем в корне проекта
-      - build.env  # Ищем в корне проекта
+      - build.env
+      - ${APP_NAME}-*.tar.gz
     reports:
-      dotenv: build.env  # Указываем путь относительно корня
+      dotenv: build.env
 
 deploy-frontend:
   stage: deploy
   needs: ["build-frontend"]
   script:
+    - echo "=== Starting frontend deployment ==="
+    - pwd
+    - ls -la
+    
+    # Проверка наличия файлов
+    - echo "=== Checking artifacts ==="
     - |
-      # Загружаем переменные из build.env
-      source build.env
-      
-      # Создание директорий
-      mkdir -p /var/www/${APP_NAME}/versions/${VERSION}
-      mkdir -p /var/www/${APP_NAME}/current
-      
-      # Копируем архив из корня проекта
-      cp ${APP_NAME}-${VERSION}.tar.gz /tmp/
-      
-      # Распаковка архива
-      cd /tmp
-      tar -xzvf ${APP_NAME}-${VERSION}.tar.gz -C /var/www/${APP_NAME}/versions/${VERSION}
-      
-      # Обновление симлинка
-      ln -sfn /var/www/${APP_NAME}/versions/${VERSION} /var/www/${APP_NAME}/current
-      
-      # Создание systemd service
+      if [ -f "build.env" ]; then
+        echo "build.env found"
+        cat build.env
+      else
+        echo "build.env not found!"
+        exit 1
+      fi
+    
+    # Загрузка переменных
+    - source build.env
+    - echo "Deploying version: $VERSION"
+    
+    # Создание директорий
+    - echo "=== Creating directories ==="
+    - mkdir -p /var/www/${APP_NAME}/versions/${VERSION}
+    - mkdir -p /var/www/${APP_NAME}/current
+    
+    # Распаковка архива
+    - echo "=== Extracting archive ==="
+    - |
+      if [ -f "${APP_NAME}-${VERSION}.tar.gz" ]; then
+        tar -xzvf ${APP_NAME}-${VERSION}.tar.gz -C /var/www/${APP_NAME}/versions/${VERSION}
+      else
+        echo "Archive ${APP_NAME}-${VERSION}.tar.gz not found!"
+        ls -la
+        exit 1
+      fi
+    
+    # Обновление симлинка
+    - echo "=== Updating symlink ==="
+    - ln -sfn /var/www/${APP_NAME}/versions/${VERSION} /var/www/${APP_NAME}/current
+    
+    # Создание systemd service
+    - echo "=== Creating systemd service ==="
+    - |
       cat > /etc/systemd/system/${APP_NAME}-frontend.service << EOF
       [Unit]
       Description=Sausage Store Frontend
@@ -86,18 +146,22 @@ deploy-frontend:
       [Install]
       WantedBy=multi-user.target
       EOF
-      
-      # Перезапуск сервиса
-      systemctl daemon-reload
-      systemctl enable ${APP_NAME}-frontend
-      systemctl restart ${APP_NAME}-frontend
-      
-      # Проверка статуса
-      sleep 10
+    
+    # Перезапуск сервиса
+    - echo "=== Restarting service ==="
+    - systemctl daemon-reload
+    - systemctl enable ${APP_NAME}-frontend
+    - systemctl restart ${APP_NAME}-frontend
+    
+    # Проверка статуса
+    - echo "=== Checking service status ==="
+    - sleep 10
+    - |
       if systemctl is-active --quiet ${APP_NAME}-frontend; then
         echo "Frontend deployed successfully"
         
         # Создание environment
+        echo "=== Creating GitLab environment ==="
         curl --request POST \
           --header "PRIVATE-TOKEN: ${GITLAB_API_TOKEN}" \
           "https://gitlab.praktikum-services.ru/api/v4/projects/${CI_PROJECT_ID}/environments" \
@@ -107,6 +171,8 @@ deploy-frontend:
         journalctl -u ${APP_NAME}-frontend --no-pager -n 50
         exit 1
       fi
+    
+    - echo "=== Deployment completed ==="
   environment:
     name: production/frontend
     url: http://localhost:${APP_PORT}
@@ -115,6 +181,7 @@ deploy-frontend:
 rollback-frontend:
   stage: rollback
   script:
+    - echo "=== Starting rollback ==="
     - |
       # Получаем список версий из Nexus
       VERSIONS=$(curl -s -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
