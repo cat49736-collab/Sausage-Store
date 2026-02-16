@@ -5,8 +5,8 @@ stages:
   - rollback
 
 variables:
-  APP_NAME: "sausage-frontend"
-  APP_PORT: "3000"
+  APP_NAME: "sausage-store"
+  APP_PORT: "8080"
 
 before_script:
   - apk add --no-cache nodejs npm curl
@@ -16,44 +16,61 @@ build-frontend:
   script:
     - cd frontend
     - npm install
-    - npm run build
+    - npm run build:prod
     - |
       VERSION=$(node -p "require('./package.json').version")
-      echo "VERSION=$VERSION" >> version.env
+      echo "VERSION=$VERSION" > ../build.env  # Сохраняем в корень проекта
       echo "Building frontend version: $VERSION"
       
-      # Создание архива для загрузки в Nexus
-      tar -czf $APP_NAME-$VERSION.tar.gz dist/
+      # Определяем путь к собранным файлам
+      if [ -d "dist/frontend" ]; then
+        BUILD_PATH="dist/frontend"
+      elif [ -d "dist" ]; then
+        BUILD_PATH="dist"
+      else
+        echo "Build directory not found!"
+        exit 1
+      fi
+      
+      # Создание архива
+      tar -czvf ../${APP_NAME}-${VERSION}.tar.gz -C ${BUILD_PATH} .  # Сохраняем в корень
       
       # Загрузка в Nexus
-      curl -v -u "$NEXUS_USER:$NEXUS_PASSWORD" \
-        --upload-file $APP_NAME-$VERSION.tar.gz \
-        "$NEXUS_URL/repository/$NEXUS_REPO_FRONTEND/$APP_NAME/$VERSION/$APP_NAME-$VERSION.tar.gz"
+      cd ..  # Возвращаемся в корень для загрузки
+      curl -v -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
+        --upload-file ${APP_NAME}-${VERSION}.tar.gz \
+        "${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${APP_NAME}/${VERSION}/${APP_NAME}-${VERSION}.tar.gz"
   artifacts:
     paths:
-      - frontend/$APP_NAME-*.tar.gz
+      - ${APP_NAME}-*.tar.gz  # Ищем в корне проекта
+      - build.env  # Ищем в корне проекта
     reports:
-      dotenv: frontend/version.env
+      dotenv: build.env  # Указываем путь относительно корня
 
 deploy-frontend:
   stage: deploy
   needs: ["build-frontend"]
-  variables:
-    VERSION: ${VERSION}
   script:
-    - cd frontend
     - |
-      # Создание директории
-      mkdir -p /var/www/$APP_NAME
+      # Загружаем переменные из build.env
+      source build.env
+      
+      # Создание директорий
+      mkdir -p /var/www/${APP_NAME}/versions/${VERSION}
+      mkdir -p /var/www/${APP_NAME}/current
+      
+      # Копируем архив из корня проекта
+      cp ${APP_NAME}-${VERSION}.tar.gz /tmp/
       
       # Распаковка архива
-      tar -xzf $APP_NAME-$VERSION.tar.gz -C /var/www/$APP_NAME/$VERSION
+      cd /tmp
+      tar -xzvf ${APP_NAME}-${VERSION}.tar.gz -C /var/www/${APP_NAME}/versions/${VERSION}
       
-      # Обновление ссылки на текущую версию
-      ln -sfn /var/www/$APP_NAME/$VERSION /var/www/$APP_NAME/current
+      # Обновление симлинка
+      ln -sfn /var/www/${APP_NAME}/versions/${VERSION} /var/www/${APP_NAME}/current
       
-      # Создание systemd service файла для фронтенда (если используете Node.js сервер)
-      cat > /etc/systemd/system/$APP_NAME.service << EOF
+      # Создание systemd service
+      cat > /etc/systemd/system/${APP_NAME}-frontend.service << EOF
       [Unit]
       Description=Sausage Store Frontend
       After=network.target
@@ -61,8 +78,8 @@ deploy-frontend:
       [Service]
       Type=simple
       User=gitlab-runner
-      WorkingDirectory=/var/www/$APP_NAME/current
-      ExecStart=/usr/bin/npm start
+      WorkingDirectory=/var/www/${APP_NAME}/current
+      ExecStart=/usr/bin/npx http-server -p ${APP_PORT} --cors
       Restart=always
       RestartSec=10
       
@@ -72,61 +89,62 @@ deploy-frontend:
       
       # Перезапуск сервиса
       systemctl daemon-reload
-      systemctl enable $APP_NAME
-      systemctl restart $APP_NAME
+      systemctl enable ${APP_NAME}-frontend
+      systemctl restart ${APP_NAME}-frontend
       
       # Проверка статуса
       sleep 10
-      if systemctl is-active --quiet $APP_NAME; then
+      if systemctl is-active --quiet ${APP_NAME}-frontend; then
         echo "Frontend deployed successfully"
         
-        # Создание environment для отката
+        # Создание environment
         curl --request POST \
-          --header "PRIVATE-TOKEN: $GITLAB_API_TOKEN" \
-          "https://gitlab.com/api/v4/projects/$CI_PROJECT_ID/environments" \
-          --data "name=production/frontend&external_url=http://localhost:$APP_PORT"
-          
-        echo "FRONTEND_CURRENT_VERSION=$VERSION" >> deploy.env
+          --header "PRIVATE-TOKEN: ${GITLAB_API_TOKEN}" \
+          "https://gitlab.praktikum-services.ru/api/v4/projects/${CI_PROJECT_ID}/environments" \
+          --data "name=production/frontend&external_url=http://localhost:${APP_PORT}"
       else
         echo "Frontend deployment failed"
+        journalctl -u ${APP_NAME}-frontend --no-pager -n 50
         exit 1
       fi
-  artifacts:
-    reports:
-      dotenv: frontend/deploy.env
   environment:
     name: production/frontend
-    url: http://localhost:$APP_PORT
+    url: http://localhost:${APP_PORT}
     on_stop: rollback-frontend
 
 rollback-frontend:
   stage: rollback
   script:
-    - cd frontend
     - |
-      PREVIOUS_VERSION=$(curl -s -u "$NEXUS_USER:$NEXUS_PASSWORD" \
-        "$NEXUS_URL/service/rest/v1/components?repository=$NEXUS_REPO_FRONTEND" | \
-        jq -r '.items[1].assets[0].path' | grep -oP '\d+\.\d+\.\d+')
+      # Получаем список версий из Nexus
+      VERSIONS=$(curl -s -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
+        "${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${APP_NAME}/" | \
+        grep -oP 'href="\K[^"]+' | grep -v '/$' | sort -r)
       
-      if [ -n "$PREVIOUS_VERSION" ]; then
-        echo "Rolling back to version: $PREVIOUS_VERSION"
+      PREVIOUS_VERSION=$(echo "$VERSIONS" | sed -n '2p')
+      
+      if [ -n "${PREVIOUS_VERSION}" ]; then
+        echo "Rolling back to version: ${PREVIOUS_VERSION}"
         
         # Скачивание предыдущей версии
-        curl -u "$NEXUS_USER:$NEXUS_PASSWORD" \
-          -o /tmp/$APP_NAME-$PREVIOUS_VERSION.tar.gz \
-          "$NEXUS_URL/repository/$NEXUS_REPO_FRONTEND/$APP_NAME/$PREVIOUS_VERSION/$APP_NAME-$PREVIOUS_VERSION.tar.gz"
+        curl -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
+          -o /tmp/${APP_NAME}-${PREVIOUS_VERSION}.tar.gz \
+          "${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${APP_NAME}/${PREVIOUS_VERSION}/${APP_NAME}-${PREVIOUS_VERSION}.tar.gz"
+        
+        # Создание директории
+        mkdir -p /var/www/${APP_NAME}/versions/${PREVIOUS_VERSION}
         
         # Распаковка
-        mkdir -p /var/www/$APP_NAME/$PREVIOUS_VERSION
-        tar -xzf /tmp/$APP_NAME-$PREVIOUS_VERSION.tar.gz -C /var/www/$APP_NAME/$PREVIOUS_VERSION
+        cd /tmp
+        tar -xzvf ${APP_NAME}-${PREVIOUS_VERSION}.tar.gz -C /var/www/${APP_NAME}/versions/${PREVIOUS_VERSION}
         
         # Обновление ссылки
-        ln -sfn /var/www/$APP_NAME/$PREVIOUS_VERSION /var/www/$APP_NAME/current
+        ln -sfn /var/www/${APP_NAME}/versions/${PREVIOUS_VERSION} /var/www/${APP_NAME}/current
         
         # Перезапуск сервиса
-        systemctl restart $APP_NAME
+        systemctl restart ${APP_NAME}-frontend
         
-        echo "Rollback completed to version $PREVIOUS_VERSION"
+        echo "Rollback completed to version ${PREVIOUS_VERSION}"
       else
         echo "No previous version found for rollback"
         exit 1
@@ -135,4 +153,3 @@ rollback-frontend:
   environment:
     name: production/frontend
     action: stop
-

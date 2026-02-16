@@ -1,3 +1,4 @@
+# /.gitlab-ci.yml
 stages:
   - check-changes
   - trigger
@@ -12,25 +13,21 @@ check-changes:
     - apk add --no-cache git
     - |
       if [ -n "$CI_MERGE_REQUEST_IID" ]; then
-        # Для MR проверяем изменения относительно target branch
         git fetch origin $CI_MERGE_REQUEST_TARGET_BRANCH_NAME
         CHANGED_FILES=$(git diff --name-only origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME...HEAD)
       else
-        # Для обычных коммитов проверяем изменения относительно последнего коммита
         CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD)
       fi
       
-      echo "$CHANGED_FILES" > changed_files.txt
-      
-      BACKEND_CHANGED=false
-      FRONTEND_CHANGED=false
+      BACKEND_CHANGED="false"
+      FRONTEND_CHANGED="false"
       
       if echo "$CHANGED_FILES" | grep -q "^$BACKEND_PATH"; then
-        BACKEND_CHANGED=true
+        BACKEND_CHANGED="true"
       fi
       
       if echo "$CHANGED_FILES" | grep -q "^$FRONTEND_PATH"; then
-        FRONTEND_CHANGED=true
+        FRONTEND_CHANGED="true"
       fi
       
       echo "BACKEND_CHANGED=$BACKEND_CHANGED" >> build.env
@@ -46,29 +43,35 @@ check-changes:
   artifacts:
     reports:
       dotenv: build.env
-    paths:
-      - changed_files.txt
 
 trigger-backend:
   stage: trigger
   needs: ["check-changes"]
   variables:
     BACKEND_CHANGED: ${BACKEND_CHANGED}
+    NEXUS_REPO_USER: ${NEXUS_REPO_USER}
+    NEXUS_REPO_PASS: ${NEXUS_REPO_PASS}
+    NEXUS_REPO_URL: ${NEXUS_REPO_URL}
+    NEXUS_REPO_BACKEND_NAME: ${NEXUS_REPO_BACKEND_NAME}
+    GITLAB_API_TOKEN: ${GITLAB_API_TOKEN}
   trigger:
     include: backend/.gitlab-ci.yml
     strategy: depend
   rules:
     - if: $BACKEND_CHANGED == "true"
-      when: always
 
 trigger-frontend:
   stage: trigger
   needs: ["check-changes"]
   variables:
     FRONTEND_CHANGED: ${FRONTEND_CHANGED}
+    NEXUS_REPO_USER: ${NEXUS_REPO_USER}
+    NEXUS_REPO_PASS: ${NEXUS_REPO_PASS}
+    NEXUS_REPO_URL: ${NEXUS_REPO_URL}
+    NEXUS_REPO_FRONTEND_NAME: ${NEXUS_REPO_FRONTEND_NAME}
+    GITLAB_API_TOKEN: ${GITLAB_API_TOKEN}
   trigger:
     include: frontend/.gitlab-ci.yml
     strategy: depend
   rules:
     - if: $FRONTEND_CHANGED == "true"
-      when: always
