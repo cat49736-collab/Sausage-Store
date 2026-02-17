@@ -17,9 +17,11 @@ check-changes:
   script:
     - |
       if [ -n "$CI_MERGE_REQUEST_IID" ]; then
+        echo "Checking changes in MR..."
         git fetch origin $CI_MERGE_REQUEST_TARGET_BRANCH_NAME
         CHANGED_FILES=$(git diff --name-only origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME...HEAD)
       else
+        echo "Checking changes in push..."
         CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD)
       fi
       
@@ -27,8 +29,12 @@ check-changes:
       echo "$CHANGED_FILES"
   
       # Создаем маркерные файлы для изменений
+      BACKEND_CHANGED="false"
+      FRONTEND_CHANGED="false"
+
       if echo "$CHANGED_FILES" | grep -q "^$BACKEND_PATH"; then
         touch backend-changed
+        BACKEND_CHANGED="true"
         echo "Backend changed: true"
       else
         echo "Backend changed: false"
@@ -36,15 +42,25 @@ check-changes:
       
       if echo "$CHANGED_FILES" | grep -q "^$FRONTEND_PATH"; then
         touch frontend-changed
+        FRONTEND_CHANGED="true"
         echo "Frontend changed: true"
       else
         echo "Frontend changed: false"
       fi
 
+      # Создаем файл с переменными для отладки
+      echo "BACKEND_CHANGED=$BACKEND_CHANGED" > variables.env
+      echo "FRONTEND_CHANGED=$FRONTEND_CHANGED" >> variables.env
+      
+      echo "=== Created marker files ==="
+      ls -la backend-changed frontend-changed 2>/dev/null || echo "No marker files created"
+      
   artifacts:
     paths:
       - backend-changed
       - frontend-changed
+      - variables.env
+    expire_in: 1 hour
 
 trigger-backend:
   stage: trigger
@@ -61,6 +77,8 @@ trigger-backend:
   rules:
     - exists:
         - backend-changed
+  inherit:
+    variables: true
         
 trigger-frontend:
   stage: trigger
@@ -77,3 +95,5 @@ trigger-frontend:
   rules:
     - exists:
         - frontend-changed          
+  inherit:
+    variables: true       

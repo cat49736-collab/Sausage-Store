@@ -9,47 +9,56 @@ variables:
   APP_NAME: "sausage-backend"
   APP_PORT: "8080"
 
+default:
+  image: maven:3.8-openjdk-11  # Используем образ с Maven и Java
+  before_script:
+    - apt-get update && apt-get install -y curl
+    - echo "=== Debug: Backend pipeline started ==="
+    - echo "CI_PIPELINE_SOURCE = $CI_PIPELINE_SOURCE"
+    - echo "NEXUS_REPO_USER = $NEXUS_REPO_USER"
+    - echo "NEXUS_REPO_URL = $NEXUS_REPO_URL"
+    - echo "NEXUS_REPO_BACKEND_NAME = $NEXUS_REPO_BACKEND_NAME"
+
 cache:
   paths:
     - .m2/repository/
-
-before_script:
-  - echo "=== Debug: Backend pipeline started ==="
-  - echo "BACKEND_CHANGED = $BACKEND_CHANGED"
-  - echo "NEXUS_REPO_USER = $NEXUS_REPO_USER"
-  - echo "NEXUS_REPO_URL = $NEXUS_REPO_URL"
-  - echo "NEXUS_REPO_BACKEND_NAME = $NEXUS_REPO_BACKEND_NAME"
-  - apk add --no-cache curl maven openjdk11
 
 build-backend:
   stage: build
   script:
     - cd backend
+    - echo "=== Building backend ==="
     - mvn clean package -DskipTests
     - |
       VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
-      echo "VERSION=$VERSION" >> version.env
+      echo "VERSION=$VERSION" > version.env
       echo "Building backend version: $VERSION"
-    - |
-      curl -v -u "$NEXUS_USER:$NEXUS_PASSWORD" \
+
+      # Загружаем в Nexus
+      echo "=== Uploading to Nexus ==="
+      curl -v -u "${NEXUS_REPO_USER}:${NEXUS__REPO_PASS}" \
         --upload-file target/*.jar \
-        "$NEXUS_URL/repository/$NEXUS_REPO_BACKEND/$APP_NAME/$VERSION/$APP_NAME-$VERSION.jar"
+        "${NEXUS_REPO_URL}/${NEXUS_REPO_BACKEND_NAME}/${APP_NAME}/${VERSION}/${APP_NAME}-${VERSION}.jar"
   artifacts:
     paths:
       - backend/target/*.jar
+      - backend/version.env
     reports:
       dotenv: backend/version.env
 
 deploy-backend:
   stage: deploy
   needs: ["build-backend"]
-  variables:
-    VERSION: ${VERSION}
+  tags:
+    - shell
   script:
     - cd backend
+    - source version.env
+    - echo "Deploying backend version: $VERSION"
+
+    # Создание systemd service файла
     - |
-      # Создание systemd service файла
-      cat > /etc/systemd/system/$APP_NAME.service << EOF
+      sudo tee /etc/systemd/system/$APP_NAME.service << EOF
       [Unit]
       Description=Sausage Store Backend
       After=network.target
@@ -66,37 +75,36 @@ deploy-backend:
       WantedBy=multi-user.target
       EOF
       
-      # Создание директории и загрузка артефакта
-      mkdir -p /opt/$APP_NAME
-      cp target/*.jar /opt/$APP_NAME/$APP_NAME-$VERSION.jar
+    # Создание директории и загрузка артефакта
+    - sudo mkdir -p /opt/$APP_NAME
+    - sudo cp target/*.jar /opt/$APP_NAME/$APP_NAME-$VERSION.jar
+    - sudo chown -R gitlab-runner:gitlab-runner /opt/$APP_NAME
       
-      # Обновление ссылки на текущую версию
-      ln -sf /opt/$APP_NAME/$APP_NAME-$VERSION.jar /opt/$APP_NAME/$APP_NAME-current.jar
+    # Обновление ссылки на текущую версию
+    - sudo ln -sf /opt/$APP_NAME/$APP_NAME-$VERSION.jar /opt/$APP_NAME/$APP_NAME-current.jar
       
-      # Перезапуск сервиса
-      systemctl daemon-reload
-      systemctl enable $APP_NAME
-      systemctl restart $APP_NAME
+    # Перезапуск сервиса
+    - sudo systemctl daemon-reload
+    - sudo systemctl enable $APP_NAME
+    - sudo systemctl restart $APP_NAME
       
-      # Проверка статуса
-      sleep 10
-      if systemctl is-active --quiet $APP_NAME; then
+    # Проверка статуса
+    - sleep 10
+    - |
+      if sudo systemctl is-active --quiet $APP_NAME; then
         echo "Backend deployed successfully"
         
         # Создание environment для отката
         curl --request POST \
           --header "PRIVATE-TOKEN: $GITLAB_API_TOKEN" \
-          "https://gitlab.com/api/v4/projects/$CI_PROJECT_ID/environments" \
+          "https://gitlab.praktikum-services.ru/api/v4/projects/$CI_PROJECT_ID/environments" \
           --data "name=production/backend&external_url=http://localhost:$APP_PORT"
           
-        echo "BACKEND_CURRENT_VERSION=$VERSION" >> deploy.env
       else
         echo "Backend deployment failed"
+        sudo journalctl -u $APP_NAME --no-pager -n 50
         exit 1
       fi
-  artifacts:
-    reports:
-      dotenv: backend/deploy.env
   environment:
     name: production/backend
     url: http://localhost:$APP_PORT
@@ -104,26 +112,34 @@ deploy-backend:
 
 rollback-backend:
   stage: rollback
+  tags:
+    - shell
   script:
-    - cd backend
     - |
-      PREVIOUS_VERSION=$(curl -s -u "$NEXUS_USER:$NEXUS_PASSWORD" \
-        "$NEXUS_URL/service/rest/v1/components?repository=$NEXUS_REPO_BACKEND" | \
-        jq -r '.items[1].assets[0].path' | grep -oP '\d+\.\d+\.\d+')
+      # Получаем список версий из Nexus
+      VERSIONS=$(curl -s -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
+        "${NEXUS_REPO_URL}/service/rest/v1/components?repository=${NEXUS_REPO_BACKEND_NAME}" | \
+        grep -oP '"version":"\K[^"]+' | sort -r)
       
+      PREVIOUS_VERSION=$(echo "$VERSIONS" | sed -n '2p')
+
       if [ -n "$PREVIOUS_VERSION" ]; then
         echo "Rolling back to version: $PREVIOUS_VERSION"
         
         # Скачивание предыдущей версии
-        curl -u "$NEXUS_USER:$NEXUS_PASSWORD" \
+        curl -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
           -o /opt/$APP_NAME/$APP_NAME-$PREVIOUS_VERSION.jar \
-          "$NEXUS_URL/repository/$NEXUS_REPO_BACKEND/$APP_NAME/$PREVIOUS_VERSION/$APP_NAME-$PREVIOUS_VERSION.jar"
+          "${NEXUS_REPO_URL}/${NEXUS_REPO_BACKEND_NAME}/${APP_NAME}/${PREVIOUS_VERSION}/${APP_NAME}-${PREVIOUS_VERSION}.jar"
         
+        # Копирование в директорию
+        sudo cp /tmp/$APP_NAME-$PREVIOUS_VERSION.jar /opt/$APP_NAME/
+        sudo chown gitlab-runner:gitlab-runner /opt/$APP_NAME/$APP_NAME-$PREVIOUS_VERSION.jar
+       
         # Обновление ссылки
-        ln -sf /opt/$APP_NAME/$APP_NAME-$PREVIOUS_VERSION.jar /opt/$APP_NAME/$APP_NAME-current.jar
+        sudo ln -sf /opt/$APP_NAME/$APP_NAME-$PREVIOUS_VERSION.jar /opt/$APP_NAME/$APP_NAME-current.jar
         
         # Перезапуск сервиса
-        systemctl restart $APP_NAME
+        sudo systemctl restart $APP_NAME
         
         echo "Rollback completed to version $PREVIOUS_VERSION"
       else

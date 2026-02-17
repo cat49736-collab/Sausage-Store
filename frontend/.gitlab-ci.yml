@@ -10,25 +10,19 @@ variables:
 
 default:
   image: node:16-alpine  # Используем Node.js образ для фронтенда
-
-before_script:
-  - echo "=== Debug: Frontend pipeline started ==="
-  - echo "FRONTEND_CHANGED = $FRONTEND_CHANGED"
-  - echo "NEXUS_REPO_USER = $NEXUS_REPO_USER"
-  - echo "NEXUS_REPO_URL = $NEXUS_REPO_URL"
-  - echo "NEXUS_REPO_FRONTEND_NAME = $NEXUS_REPO_FRONTEND_NAME"
-  - apk add --no-cache curl
+  before_script:
+    - apk add --no-cache curl
+    - echo "=== Debug: Frontend pipeline started ==="
+    - echo "CI_PIPELINE_SOURCE = $CI_PIPELINE_SOURCE"
+    - echo "NEXUS_REPO_USER = $NEXUS_REPO_USER"
+    - echo "NEXUS_REPO_URL = $NEXUS_REPO_URL"
+    - echo "NEXUS_REPO_FRONTEND_NAME = $NEXUS_REPO_FRONTEND_NAME"
 
 build-frontend:
   stage: build
   script:
     - echo "=== Starting frontend build ==="
-    - pwd
-    - ls -la
     - cd frontend
-    - echo "=== Inside frontend directory ==="
-    - pwd
-    - ls -la
     
     # Установка зависимостей
     - echo "=== Installing dependencies ==="
@@ -46,47 +40,29 @@ build-frontend:
     # Получение версии
     - echo "=== Getting version ==="
     - |
-      if [ -f "package.json" ]; then
-        VERSION=$(node -p "require('./package.json').version")
-        echo "VERSION=$VERSION"
-      else
-        echo "package.json not found!"
-        exit 1
-      fi
-    
-    # Создание build.env в корне
-    - echo "=== Creating build.env ==="
-    - echo "VERSION=$VERSION" > ../build.env
-    - cat ../build.env
+      VERSION=$(node -p "require('./package.json').version")
+      echo "VERSION=$VERSION" > version.env
+      echo "Building frontend version: $VERSION"
     
     # Определение пути сборки
     - echo "=== Checking build path ==="
     - |
       if [ -d "dist/frontend" ]; then
         BUILD_PATH="dist/frontend"
-        echo "Build path: dist/frontend"
       elif [ -d "dist" ]; then
         BUILD_PATH="dist"
-        echo "Build path: dist"
       elif [ -d "build" ]; then
         BUILD_PATH="build"
-        echo "Build path: build"
       else
         echo "Build directory not found!"
-        echo "Current directory contents:"
         ls -la
-        echo "Contents of frontend directory:"
-        ls -la frontend/
         exit 1
       fi
+      echo "Build path: $BUILD_PATH"
     
     # Создание архива в корне
     - echo "=== Creating archive ==="
-    - cd ..
-    - pwd
-    - tar -czvf ${APP_NAME}-${VERSION}.tar.gz -C frontend/${BUILD_PATH} .
-    - ls -la ${APP_NAME}-${VERSION}.tar.gz
-    - file ${APP_NAME}-${VERSION}.tar.gz
+    - tar -czvf ${APP_NAME}-${VERSION}.tar.gz -C ${BUILD_PATH} .
     
     # Загрузка в Nexus
     - echo "=== Uploading to Nexus ==="
@@ -98,10 +74,10 @@ build-frontend:
     - echo "=== Build completed successfully ==="
   artifacts:
     paths:
-      - build.env
-      - ${APP_NAME}-*.tar.gz
+      - frontend/version.env
+      - frontend/${APP_NAME}-*.tar.gz
     reports:
-      dotenv: build.env
+      dotenv: frontend/version.env
 
 # Для деплоя нам нужен доступ к systemd, поэтому используем shell раннер
 deploy-frontend:
@@ -110,24 +86,9 @@ deploy-frontend:
   tags:
     - shell  # Добавляем тег для shell раннера
   script:
-    - echo "=== Starting frontend deployment ==="
-    - pwd
-    - ls -la
-    
-    # Проверка наличия файлов
-    - echo "=== Checking artifacts ==="
-    - |
-      if [ -f "build.env" ]; then
-        echo "build.env found"
-        cat build.env
-      else
-        echo "build.env not found!"
-        exit 1
-      fi
-    
-    # Загрузка переменных
-    - source build.env
-    - echo "Deploying version: $VERSION"
+    - cd frontend
+    - source version.env
+    - echo "Deploying frontend version: $VERSION" 
     
     # Создание директорий
     - echo "=== Creating directories ==="
@@ -136,14 +97,7 @@ deploy-frontend:
     
     # Распаковка архива
     - echo "=== Extracting archive ==="
-    - |
-      if [ -f "${APP_NAME}-${VERSION}.tar.gz" ]; then
-        sudo tar -xzvf ${APP_NAME}-${VERSION}.tar.gz -C /var/www/${APP_NAME}/versions/${VERSION}
-      else
-        echo "Archive ${APP_NAME}-${VERSION}.tar.gz not found!"
-        ls -la
-        exit 1
-      fi
+      sudo tar -xzvf ${APP_NAME}-${VERSION}.tar.gz -C /var/www/${APP_NAME}/versions/${VERSION}
     
     # Обновление симлинка
     - echo "=== Updating symlink ==="
@@ -232,8 +186,7 @@ rollback-frontend:
         sudo mkdir -p /var/www/${APP_NAME}/versions/${PREVIOUS_VERSION}
         
         # Распаковка
-        cd /tmp
-        sudo tar -xzvf ${APP_NAME}-${PREVIOUS_VERSION}.tar.gz -C /var/www/${APP_NAME}/versions/${PREVIOUS_VERSION}
+        sudo tar -xzvf /tmp/${APP_NAME}-${PREVIOUS_VERSION}.tar.gz -C /var/www/${APP_NAME}/versions/${PREVIOUS_VERSION}
         
         # Обновление ссылки
         sudo ln -sfn /var/www/${APP_NAME}/versions/${PREVIOUS_VERSION} /var/www/${APP_NAME}/current
