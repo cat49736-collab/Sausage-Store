@@ -51,7 +51,7 @@ deploy-frontend:
       "
   environment:
     name: production
-    url: http://${DEPLOY_HOST}
+    url: http://localhost
     on_stop: rollback-frontend
   rules:
     - if: '$CI_COMMIT_BRANCH == "master"'
@@ -63,7 +63,7 @@ deploy-frontend:
 rollback-frontend:
   stage: deploy
   script:
-    - ssh ${DEPLOY_USER}@${DEPLOY_HOST} "sudo systemctl restart frontend.service"
+    - sudo systemctl restart frontend.service
     - echo "Rollback to previous version"
   when: manual
   environment:
