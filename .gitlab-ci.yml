@@ -1,99 +1,26 @@
-# /.gitlab-ci.yml
 stages:
-  - check-changes
-  - trigger
+  - module-pipelines
 
-variables:
-  BACKEND_PATH: "backend/"
-  FRONTEND_PATH: "frontend/"
+include:
+  - template: Security/SAST.gitlab-ci.yml
 
-default:
-  image: alpine:latest  # Добавляем базовый образ
-  before_script:
-    - apk add --no-cache git curl  # Устанавливаем необходимые пакеты
-
-check-changes:
-  stage: check-changes
-  script:
-    - |
-      if [ -n "$CI_MERGE_REQUEST_IID" ]; then
-        echo "Checking changes in MR..."
-        git fetch origin $CI_MERGE_REQUEST_TARGET_BRANCH_NAME
-        CHANGED_FILES=$(git diff --name-only origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME...HEAD)
-      else
-        echo "Checking changes in push..."
-        CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD)
-      fi
-      
-      echo "=== Changed files ==="
-      echo "$CHANGED_FILES"
-  
-      # Создаем маркерные файлы для изменений
-      BACKEND_CHANGED="false"
-      FRONTEND_CHANGED="false"
-
-      if echo "$CHANGED_FILES" | grep -q "^$BACKEND_PATH"; then
-        touch backend-changed
-        BACKEND_CHANGED="true"
-        echo "Backend changed: true"
-      else
-        echo "Backend changed: false"
-      fi
-      
-      if echo "$CHANGED_FILES" | grep -q "^$FRONTEND_PATH"; then
-        touch frontend-changed
-        FRONTEND_CHANGED="true"
-        echo "Frontend changed: true"
-      else
-        echo "Frontend changed: false"
-      fi
-
-      # Создаем файл с переменными для отладки
-      echo "BACKEND_CHANGED=$BACKEND_CHANGED" > variables.env
-      echo "FRONTEND_CHANGED=$FRONTEND_CHANGED" >> variables.env
-      
-      echo "=== Created marker files ==="
-      ls -la backend-changed frontend-changed 2>/dev/null || echo "No marker files created"
-      
-  artifacts:
-    paths:
-      - backend-changed
-      - frontend-changed
-      - variables.env
-    expire_in: 1 hour
-
-trigger-backend:
-  stage: trigger
-  needs: ["check-changes"]
-  variables:
-    NEXUS_REPO_USER: ${NEXUS_REPO_USER}
-    NEXUS_REPO_PASS: ${NEXUS_REPO_PASS}
-    NEXUS_REPO_URL: ${NEXUS_REPO_URL}
-    NEXUS_REPO_BACKEND_NAME: ${NEXUS_REPO_BACKEND_NAME}
-    GITLAB_API_TOKEN: ${GITLAB_API_TOKEN}
+frontend:
+  stage: module-pipelines
   trigger:
-    include: backend/.gitlab-ci.yml
+    include:
+      - local: "/frontend/.gitlab-ci.yml"
     strategy: depend
   rules:
-    - exists:
-        - backend-changed
-  inherit:
-    variables: true
-        
-trigger-frontend:
-  stage: trigger
-  needs: ["check-changes"]
-  variables:
-    NEXUS_REPO_USER: ${NEXUS_REPO_USER}
-    NEXUS_REPO_PASS: ${NEXUS_REPO_PASS}
-    NEXUS_REPO_URL: ${NEXUS_REPO_URL}
-    NEXUS_REPO_FRONTEND_NAME: ${NEXUS_REPO_FRONTEND_NAME}
-    GITLAB_API_TOKEN: ${GITLAB_API_TOKEN}
+    - changes:
+        - frontend/**/*
+
+backend:
+  stage: module-pipelines
   trigger:
-    include: frontend/.gitlab-ci.yml
+    include:
+      - local: "/backend/.gitlab-ci.yml"
     strategy: depend
   rules:
-    - exists:
-        - frontend-changed          
-  inherit:
-    variables: true       
+    - changes:
+        - backend/**/*
+
