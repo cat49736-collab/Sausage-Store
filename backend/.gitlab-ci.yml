@@ -6,17 +6,17 @@ stages:
 variables:
   VERSION: 1.0.${CI_PIPELINE_ID}
   MAVEN_REPO_PATH: ${CI_PROJECT_DIR}/.m2/repository
-  JAVA_OPTS: -XX:MaxRAMPercentage=90
+  #  JAVA_OPTS: -XX:MaxRAMPercentage=90
 
 cache:
-  key: maven-cache
+        #  key: maven-cache
   paths:
     - ${CI_PROJECT_DIR}/.m2/repository
-  policy: pull-push
+      #  policy: pull-push
 
 build-backend:
   stage: build
-  image: maven:3.8-openjdk-17
+  #  image: maven:3.8-openjdk-17
   script:
     - cd backend
     - >
@@ -26,45 +26,56 @@ build-backend:
   artifacts:
     paths:
       - backend/target/*.jar
-  rules:
-    - changes:
-        - backend/**/*
+        #  rules:
+        #    - changes:
+        #        - backend/**/*
 
 release-backend:
   stage: release
-  image: maven:3.8-openjdk-17
+  #  image: maven:3.8-openjdk-17
   script:
     - cd backend
     - >
       mvn deploy -DskipTests -s settings.xml
       -Dversion.application=${VERSION}
       -Dmaven.repo.local=${MAVEN_REPO_PATH}
-  rules:
-    - changes:
-        - backend/**/*
+      #  rules:
+      #    - changes:
+      #        - backend/**/*
+      #  needs:
+      #    - build-backend
   needs:
-    - build-backend
+    - job: build
+      artifacts: true
+  only:
+    changes:
+      - backend/**/*
 
 deploy-backend:
   stage: deploy
   script:
-    - scp backend/target/*.jar ${DEPLOY_USER}@${DEPLOY_HOST}:/opt/sausage-store/backend.jar
-    - ssh ${DEPLOY_USER}@${DEPLOY_HOST} "sudo systemctl restart backend.service"
+          #    - scp backend/target/*.jar ${DEPLOY_USER}@${DEPLOY_HOST}:/opt/sausage-store/backend.jar
+          #    - ssh ${DEPLOY_USER}@${DEPLOY_HOST} "sudo systemctl restart backend.service"
+    - sudo cp backend/target/*.jar /opt/sausage-store/app.jar
+    - sudo systemctl restart sausage-backend
   environment:
     name: production
-    url: http://localhost
-    on_stop: rollback-backend
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "master"'
-      changes:
-        - backend/**/*
-  needs:
-    - release-backend
+    url: http://localhost:8080
+    #    on_stop: rollback-backend
+    #  rules:
+    #    - if: '$CI_COMMIT_BRANCH == "master"'
+    #      changes:
+    #        - backend/**/*
+    #  needs:
+    #    - release-backend
+  only:
+    changes:
+      - backend/**/*
 
 rollback-backend:
   stage: deploy
   script:
-    - sudo systemctl restart backend.service
+          #    - sudo systemctl restart backend.service
     - echo "Rollback to previous version"
   when: manual
   environment:

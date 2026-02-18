@@ -8,11 +8,12 @@ variables:
 
 cache:
   paths:
-    - frontend/node_modules/
+          #    - frontend/node_modules/
+    - frontend/dist
 
 build-frontend:
   stage: build
-  image: node:10
+  #  image: node:10
   script:
     - cd frontend
     - npm install
@@ -20,50 +21,62 @@ build-frontend:
   artifacts:
     paths:
       - frontend/dist
-  rules:
-    - changes:
-        - frontend/**/*
+        #  rules:
+        #    - changes:
+        #        - frontend/**/*
 
 release-frontend:
   stage: release
   script:
-    - cd frontend
-    - tar czvf sausage-store-${VERSION}.tar.gz dist
+          #    - cd frontend
+    - tar czvf sausage-store-${VERSION}.tar.gz frontend/dist
     - >
       curl -v -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}"
       --upload-file sausage-store-${VERSION}.tar.gz
       ${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz
-  rules:
-    - changes:
-        - frontend/**/*
-  needs:
-    - build-frontend
+      #  rules:
+      #    - changes:
+      #        - frontend/**/*
+      #  needs:
+      #    - build-frontend
+  artifacts:
+    paths:
+      - sausage-store-${VERSION}.tar.gz
 
 deploy-frontend:
   stage: deploy
   script:
-    - scp frontend/sausage-store-${VERSION}.tar.gz ${DEPLOY_USER}@${DEPLOY_HOST}:/opt/sausage-store/
-    - |
-      ssh ${DEPLOY_USER}@${DEPLOY_HOST} "
-        cd /opt/sausage-store &&
-        tar xzf sausage-store-${VERSION}.tar.gz &&
-        sudo systemctl restart frontend.service
-      "
+          #    - scp frontend/sausage-store-${VERSION}.tar.gz ${DEPLOY_USER}@${DEPLOY_HOST}:/opt/sausage-store/
+          #    - |
+          #      ssh ${DEPLOY_USER}@${DEPLOY_HOST} "
+          #        cd /opt/sausage-store &&
+          #        tar xzf sausage-store-${VERSION}.tar.gz &&
+          #        sudo systemctl restart frontend.service"
+
+    - rm -rf /var/www/sausage-store/*
+    - tar -xzf sausage-store-${VERSION}.tar.gz -C /var/www/sausage-store/
+    - systemctl restart frontend.service
   environment:
     name: production
     url: http://localhost
-    on_stop: rollback-frontend
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "master"'
-      changes:
-        - frontend/**/*
+    #    on_stop: rollback-frontend
+    #  rules:
+    #    - if: '$CI_COMMIT_BRANCH == "master"'
+    #      changes:
+              #        - frontend/**/*
+          #  needs:
+          #    - release-frontend
+  only:
+    changes:
+      - frontend/**/*
   needs:
-    - release-frontend
+    - job: release
+      artifacts: true
 
 rollback-frontend:
   stage: deploy
   script:
-    - sudo systemctl restart frontend.service
+          #    - sudo systemctl restart frontend.service
     - echo "Rollback to previous version"
   when: manual
   environment:
