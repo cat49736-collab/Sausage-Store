@@ -1,152 +1,72 @@
-# /backend/.gitlab-ci.yml
 stages:
   - build
+  - release
   - deploy
-  - rollback
 
 variables:
-  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
-  APP_NAME: "sausage-backend"
-  APP_PORT: "8080"
+  VERSION: 1.0.${CI_PIPELINE_ID}
+  MAVEN_REPO_PATH: ${CI_PROJECT_DIR}/.m2/repository
+  JAVA_OPTS: -XX:MaxRAMPercentage=90
 
 cache:
+  key: maven-cache
   paths:
-    - .m2/repository/
+    - ${CI_PROJECT_DIR}/.m2/repository
+  policy: pull-push
 
 build-backend:
   stage: build
-  image: maven:3.8-openjdk-11  # Используем образ с Maven и Java
-  before_script:
-    - apt-get update && apt-get install -y curl
-    - echo "=== Debug: Backend pipeline started ==="
-    - echo "CI_PIPELINE_SOURCE = $CI_PIPELINE_SOURCE"
-    - echo "NEXUS_REPO_USER = $NEXUS_REPO_USER"
-    - echo "NEXUS_REPO_URL = $NEXUS_REPO_URL"
-    - echo "NEXUS_REPO_BACKEND_NAME = $NEXUS_REPO_BACKEND_NAME"
+  image: maven:3.8-openjdk-17
   script:
     - cd backend
-    - echo "=== Building backend ==="
-    - mvn clean package -DskipTests
-    - |
-      VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
-      echo "VERSION=$VERSION" > version.env
-      echo "Building backend version: $VERSION"
-
-      # Загружаем в Nexus
-      echo "=== Uploading to Nexus ==="
-      curl -v -u "${NEXUS_REPO_USER}:${NEXUS__REPO_PASS}" \
-        --upload-file target/*.jar \
-        "${NEXUS_REPO_URL}/${NEXUS_REPO_BACKEND_NAME}/${APP_NAME}/${VERSION}/${APP_NAME}-${VERSION}.jar"
+    - >
+      mvn package
+      -Dversion.application=${VERSION}
+      -Dmaven.repo.local=${MAVEN_REPO_PATH}
   artifacts:
     paths:
       - backend/target/*.jar
-      - backend/version.env
-    reports:
-      dotenv: backend/version.env
+  rules:
+    - changes:
+        - backend/**/*
+
+release-backend:
+  stage: release
+  image: maven:3.8-openjdk-17
+  script:
+    - cd backend
+    - >
+      mvn deploy -DskipTests -s settings.xml
+      -Dversion.application=${VERSION}
+      -Dmaven.repo.local=${MAVEN_REPO_PATH}
+  rules:
+    - changes:
+        - backend/**/*
+  needs:
+    - build-backend
 
 deploy-backend:
   stage: deploy
-  needs: ["build-backend"]
-  tags:
-    - shell
   script:
-    - cd backend
-    - source version.env
-    - echo "Deploying backend version: $VERSION"
-
-    # Создание systemd service файла
-    - |
-      sudo tee /etc/systemd/system/$APP_NAME.service << EOF
-      [Unit]
-      Description=Sausage Store Backend
-      After=network.target
-      
-      [Service]
-      Type=simple
-      User=gitlab-runner
-      WorkingDirectory=/opt/$APP_NAME
-      ExecStart=/usr/bin/java -jar /opt/$APP_NAME/$APP_NAME-$VERSION.jar
-      Restart=always
-      RestartSec=10
-      
-      [Install]
-      WantedBy=multi-user.target
-      EOF
-      
-    # Создание директории и загрузка артефакта
-    - sudo mkdir -p /opt/$APP_NAME
-    - sudo cp target/*.jar /opt/$APP_NAME/$APP_NAME-$VERSION.jar
-    - sudo chown -R gitlab-runner:gitlab-runner /opt/$APP_NAME
-      
-    # Обновление ссылки на текущую версию
-    - sudo ln -sf /opt/$APP_NAME/$APP_NAME-$VERSION.jar /opt/$APP_NAME/$APP_NAME-current.jar
-      
-    # Перезапуск сервиса
-    - sudo systemctl daemon-reload
-    - sudo systemctl enable $APP_NAME
-    - sudo systemctl restart $APP_NAME
-      
-    # Проверка статуса
-    - sleep 10
-    - |
-      if sudo systemctl is-active --quiet $APP_NAME; then
-        echo "Backend deployed successfully"
-        
-        # Создание environment для отката
-        curl --request POST \
-          --header "PRIVATE-TOKEN: $GITLAB_API_TOKEN" \
-          "https://gitlab.praktikum-services.ru/api/v4/projects/$CI_PROJECT_ID/environments" \
-          --data "name=production/backend&external_url=http://localhost:$APP_PORT"
-          
-      else
-        echo "Backend deployment failed"
-        sudo journalctl -u $APP_NAME --no-pager -n 50
-        exit 1
-      fi
+    - scp backend/target/*.jar ${DEPLOY_USER}@${DEPLOY_HOST}:/opt/sausage-store/backend.jar
+    - ssh ${DEPLOY_USER}@${DEPLOY_HOST} "sudo systemctl restart backend.service"
   environment:
-    name: production/backend
-    url: http://localhost:$APP_PORT
+    name: production
+    url: http://${DEPLOY_HOST}
     on_stop: rollback-backend
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master"'
+      changes:
+        - backend/**/*
+  needs:
+    - release-backend
 
 rollback-backend:
-  stage: rollback
-  tags:
-    - shell
+  stage: deploy
   script:
-    - |
-      # Получаем список версий из Nexus
-      VERSIONS=$(curl -s -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
-        "${NEXUS_REPO_URL}/service/rest/v1/components?repository=${NEXUS_REPO_BACKEND_NAME}" | \
-        grep -oP '"version":"\K[^"]+' | sort -r)
-      
-      PREVIOUS_VERSION=$(echo "$VERSIONS" | sed -n '2p')
-
-      if [ -n "$PREVIOUS_VERSION" ]; then
-        echo "Rolling back to version: $PREVIOUS_VERSION"
-        
-        # Скачивание предыдущей версии
-        curl -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
-          -o /opt/$APP_NAME/$APP_NAME-$PREVIOUS_VERSION.jar \
-          "${NEXUS_REPO_URL}/${NEXUS_REPO_BACKEND_NAME}/${APP_NAME}/${PREVIOUS_VERSION}/${APP_NAME}-${PREVIOUS_VERSION}.jar"
-        
-        # Копирование в директорию
-        sudo cp /tmp/$APP_NAME-$PREVIOUS_VERSION.jar /opt/$APP_NAME/
-        sudo chown gitlab-runner:gitlab-runner /opt/$APP_NAME/$APP_NAME-$PREVIOUS_VERSION.jar
-       
-        # Обновление ссылки
-        sudo ln -sf /opt/$APP_NAME/$APP_NAME-$PREVIOUS_VERSION.jar /opt/$APP_NAME/$APP_NAME-current.jar
-        
-        # Перезапуск сервиса
-        sudo systemctl restart $APP_NAME
-        
-        echo "Rollback completed to version $PREVIOUS_VERSION"
-      else
-        echo "No previous version found for rollback"
-        exit 1
-      fi
+    - ssh ${DEPLOY_USER}@${DEPLOY_HOST} "sudo systemctl restart backend.service"
   when: manual
   environment:
-    name: production/backend
+    name: production
     action: stop
-
 

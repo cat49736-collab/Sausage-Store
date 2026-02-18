@@ -1,206 +1,71 @@
-# /frontend/.gitlab-ci.yml
 stages:
   - build
+  - release
   - deploy
-  - rollback
 
 variables:
-  APP_NAME: "sausage-store"
-  APP_PORT: "3000"
+  VERSION: 1.0.${CI_PIPELINE_ID}
+
+cache:
+  paths:
+    - frontend/node_modules/
 
 build-frontend:
   stage: build
-  image: node:16-alpine  # Используем Node.js образ для фронтенда
-  before_script:
-    - apk add --no-cache curl
-    - echo "=== Debug: Frontend pipeline started ==="
-    - echo "CI_PIPELINE_SOURCE = $CI_PIPELINE_SOURCE"
-    - echo "NEXUS_REPO_USER = $NEXUS_REPO_USER"
-    - echo "NEXUS_REPO_URL = $NEXUS_REPO_URL"
-    - echo "NEXUS_REPO_FRONTEND_NAME = $NEXUS_REPO_FRONTEND_NAME"
+  image: node:18
   script:
-    - echo "=== Starting frontend build ==="
     - cd frontend
-    
-    # Установка зависимостей
-    - echo "=== Installing dependencies ==="
-    - npm ci --cache .npm --prefer-offline
-    
-    # Сборка проекта
-    - echo "=== Building project ==="
-    - |
-      if npm run | grep -q "build:prod"; then
-        npm run build:prod
-      else
-        npm run build
-      fi
-    
-    # Получение версии
-    - echo "=== Getting version ==="
-    - |
-      VERSION=$(node -p "require('./package.json').version")
-      echo "VERSION=$VERSION" > version.env
-      echo "Building frontend version: $VERSION"
-    
-    # Определение пути сборки
-    - echo "=== Checking build path ==="
-    - |
-      if [ -d "dist/frontend" ]; then
-        BUILD_PATH="dist/frontend"
-      elif [ -d "dist" ]; then
-        BUILD_PATH="dist"
-      elif [ -d "build" ]; then
-        BUILD_PATH="build"
-      else
-        echo "Build directory not found!"
-        ls -la
-        exit 1
-      fi
-      echo "Build path: $BUILD_PATH"
-    
-    # Создание архива в корне
-    - echo "=== Creating archive ==="
-    - tar -czvf ${APP_NAME}-${VERSION}.tar.gz -C ${BUILD_PATH} .
-    
-    # Загрузка в Nexus
-    - echo "=== Uploading to Nexus ==="
-    - |
-      curl -v -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
-        --upload-file ${APP_NAME}-${VERSION}.tar.gz \
-        "${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${APP_NAME}/${VERSION}/${APP_NAME}-${VERSION}.tar.gz"
-    
-    - echo "=== Build completed successfully ==="
+    - npm install
+    - npm run build
   artifacts:
     paths:
-      - frontend/version.env
-      - frontend/${APP_NAME}-*.tar.gz
-    reports:
-      dotenv: frontend/version.env
+      - frontend/dist
+  rules:
+    - changes:
+        - frontend/**/*
 
-# Для деплоя нам нужен доступ к systemd, поэтому используем shell раннер
-deploy-frontend:
-  stage: deploy
-  needs: ["build-frontend"]
-  tags:
-    - shell  # Добавляем тег для shell раннера
+release-frontend:
+  stage: release
   script:
     - cd frontend
-    - source version.env
-    - echo "Deploying frontend version: $VERSION" 
-    
-    # Создание директорий
-    - echo "=== Creating directories ==="
-    - sudo mkdir -p /var/www/${APP_NAME}/versions/${VERSION}
-    - sudo mkdir -p /var/www/${APP_NAME}/current
-    
-    # Распаковка архива
-    - echo "=== Extracting archive ==="
-      sudo tar -xzvf ${APP_NAME}-${VERSION}.tar.gz -C /var/www/${APP_NAME}/versions/${VERSION}
-    
-    # Обновление симлинка
-    - echo "=== Updating symlink ==="
-    - sudo ln -sfn /var/www/${APP_NAME}/versions/${VERSION} /var/www/${APP_NAME}/current
-    - sudo chown -R gitlab-runner:gitlab-runner /var/www/${APP_NAME}
-    
-    # Установка http-server глобально если нужно
-    - echo "=== Installing http-server ==="
-    - npm install -g http-server
-    
-    # Создание systemd service
-    - echo "=== Creating systemd service ==="
+    - tar czvf sausage-store-${VERSION}.tar.gz dist
+    - >
+      curl -v -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}"
+      --upload-file sausage-store-${VERSION}.tar.gz
+      ${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz
+  rules:
+    - changes:
+        - frontend/**/*
+  needs:
+    - build-frontend
+
+deploy-frontend:
+  stage: deploy
+  script:
+    - scp frontend/sausage-store-${VERSION}.tar.gz ${DEPLOY_USER}@${DEPLOY_HOST}:/opt/sausage-store/
     - |
-      sudo tee /etc/systemd/system/${APP_NAME}-frontend.service << EOF
-      [Unit]
-      Description=Sausage Store Frontend
-      After=network.target
-      
-      [Service]
-      Type=simple
-      User=gitlab-runner
-      WorkingDirectory=/var/www/${APP_NAME}/current
-      ExecStart=/usr/bin/npx http-server -p ${APP_PORT} --cors
-      Restart=always
-      RestartSec=10
-      Environment=NODE_ENV=production
-      
-      [Install]
-      WantedBy=multi-user.target
-      EOF
-    
-    # Перезапуск сервиса
-    - echo "=== Restarting service ==="
-    - sudo systemctl daemon-reload
-    - sudo systemctl enable ${APP_NAME}-frontend
-    - sudo systemctl restart ${APP_NAME}-frontend
-    
-    # Проверка статуса
-    - echo "=== Checking service status ==="
-    - sleep 10
-    - |
-      if sudo systemctl is-active --quiet ${APP_NAME}-frontend; then
-        echo "Frontend deployed successfully"
-        
-        # Создание environment
-        echo "=== Creating GitLab environment ==="
-        curl --request POST \
-          --header "PRIVATE-TOKEN: ${GITLAB_API_TOKEN}" \
-          "https://gitlab.praktikum-services.ru/api/v4/projects/${CI_PROJECT_ID}/environments" \
-          --data "name=production/frontend&external_url=http://localhost:${APP_PORT}"
-      else
-        echo "Frontend deployment failed"
-        sudo journalctl -u ${APP_NAME}-frontend --no-pager -n 50
-        exit 1
-      fi
-    
-    - echo "=== Deployment completed ==="
+      ssh ${DEPLOY_USER}@${DEPLOY_HOST} "
+        cd /opt/sausage-store &&
+        tar xzf sausage-store-${VERSION}.tar.gz &&
+        sudo systemctl restart frontend.service
+      "
   environment:
-    name: production/frontend
-    url: http://localhost:${APP_PORT}
+    name: production
+    url: http://${DEPLOY_HOST}
     on_stop: rollback-frontend
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master"'
+      changes:
+        - frontend/**/*
+  needs:
+    - release-frontend
 
 rollback-frontend:
-  stage: rollback
-  tags:
-    - shell
+  stage: deploy
   script:
-    - echo "=== Starting rollback ==="
-    - |
-      # Получаем список версий из Nexus
-      VERSIONS=$(curl -s -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
-        "${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${APP_NAME}/" | \
-        grep -oP 'href="\K[^"]+' | grep -v '/$' | sort -r)
-      
-      PREVIOUS_VERSION=$(echo "$VERSIONS" | sed -n '2p')
-      
-      if [ -n "${PREVIOUS_VERSION}" ]; then
-        echo "Rolling back to version: ${PREVIOUS_VERSION}"
-        
-        # Скачивание предыдущей версии
-        curl -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
-          -o /tmp/${APP_NAME}-${PREVIOUS_VERSION}.tar.gz \
-          "${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${APP_NAME}/${PREVIOUS_VERSION}/${APP_NAME}-${PREVIOUS_VERSION}.tar.gz"
-        
-        # Создание директории
-        sudo mkdir -p /var/www/${APP_NAME}/versions/${PREVIOUS_VERSION}
-        
-        # Распаковка
-        sudo tar -xzvf /tmp/${APP_NAME}-${PREVIOUS_VERSION}.tar.gz -C /var/www/${APP_NAME}/versions/${PREVIOUS_VERSION}
-        
-        # Обновление ссылки
-        sudo ln -sfn /var/www/${APP_NAME}/versions/${PREVIOUS_VERSION} /var/www/${APP_NAME}/current
-        sudo chown -R gitlab-runner:gitlab-runner /var/www/${APP_NAME}
-        
-        # Перезапуск сервиса
-        sudo systemctl restart ${APP_NAME}-frontend
-        
-        echo "Rollback completed to version ${PREVIOUS_VERSION}"
-      else
-        echo "No previous version found for rollback"
-        exit 1
-      fi
+    - ssh ${DEPLOY_USER}@${DEPLOY_HOST} "sudo systemctl restart frontend.service"
   when: manual
   environment:
-    name: production/frontend
+    name: production
     action: stop
-
 
