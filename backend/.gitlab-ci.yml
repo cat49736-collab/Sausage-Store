@@ -65,6 +65,7 @@ rollback-backend:
   stage: deploy
   script:
     - ssh ${DEPLOY_USER}@${DEPLOY_HOST} "sudo systemctl restart backend.service"
+    - echo "Rollback to previous version"
   when: manual
   environment:
     name: production
