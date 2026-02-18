@@ -9,22 +9,21 @@ variables:
   APP_NAME: "sausage-backend"
   APP_PORT: "8080"
 
-default:
-  image: maven:3.8-openjdk-11  # Используем образ с Maven и Java
-  before_script:
-    - apt-get update && apt-get install -y curl
-    - echo "=== Debug: Backend pipeline started ==="
-    - echo "CI_PIPELINE_SOURCE = $CI_PIPELINE_SOURCE"
-    - echo "NEXUS_REPO_USER = $NEXUS_REPO_USER"
-    - echo "NEXUS_REPO_URL = $NEXUS_REPO_URL"
-    - echo "NEXUS_REPO_BACKEND_NAME = $NEXUS_REPO_BACKEND_NAME"
-
 cache:
   paths:
     - .m2/repository/
 
 build-backend:
   stage: build
+  default:
+    image: maven:3.8-openjdk-11  # Используем образ с Maven и Java
+    before_script:
+      - apt-get update && apt-get install -y curl
+      - echo "=== Debug: Backend pipeline started ==="
+      - echo "CI_PIPELINE_SOURCE = $CI_PIPELINE_SOURCE"
+      - echo "NEXUS_REPO_USER = $NEXUS_REPO_USER"
+      - echo "NEXUS_REPO_URL = $NEXUS_REPO_URL"
+      - echo "NEXUS_REPO_BACKEND_NAME = $NEXUS_REPO_BACKEND_NAME"
   script:
     - cd backend
     - echo "=== Building backend ==="
