@@ -54,31 +54,32 @@ release-backend:
 deploy-backend:
   stage: deploy
   script:
-          #    - scp backend/target/*.jar ${DEPLOY_USER}@${DEPLOY_HOST}:/opt/sausage-store/backend.jar
-          #    - ssh ${DEPLOY_USER}@${DEPLOY_HOST} "sudo systemctl restart backend.service"
-    - sudo cp backend/target/*.jar /opt/sausage-store/app.jar
-    - sudo systemctl restart sausage-backend
+    - scp backend/target/*.jar ${DEPLOY_USER}@${DEPLOY_HOST}:/opt/sausage-store/backend.jar
+    - ssh ${DEPLOY_USER}@${DEPLOY_HOST} "sudo systemctl restart backend.service"
+      ##    - sudo cp backend/target/*.jar /opt/sausage-store/app.jar
+      ##    - sudo systemctl restart sausage-backend
   environment:
     name: production
-    url: http://localhost:8080
+    ##    url: http://localhost:8080
+    url: http://${DEPLOY_HOST}
     #    on_stop: rollback-backend
-    #  rules:
-    #    - if: '$CI_COMMIT_BRANCH == "master"'
-    #      changes:
-    #        - backend/**/*
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master"'
+      changes:
+        - backend/**/*
     #  needs:
     #    - release-backend
-  only:
-    changes:
-      - backend/**/*
+    ##  only:
+    ##    changes:
+    ##      - backend/**/*
 
-rollback-backend:
-  stage: deploy
-  script:
+        ##rollback-backend:
+        ##  stage: deploy
+        ##  script:
           #    - sudo systemctl restart backend.service
-    - echo "Rollback to previous version"
-  when: manual
-  environment:
-    name: production
-    action: stop
+          ##    - echo "Rollback to previous version"
+          ##  when: manual
+          ##  environment:
+          ##    name: production
+          ##    action: stop
 
