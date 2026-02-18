@@ -3,6 +3,8 @@ stages:
 
 include:
   - template: Security/SAST.gitlab-ci.yml
+  - local: 'backend/.gitlab-ci.yml'
+  - local: 'frontend/.gitlab-ci.yml'
 
 frontend:
   stage: module-pipelines
