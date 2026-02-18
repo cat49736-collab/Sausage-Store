@@ -69,4 +69,3 @@ rollback-frontend:
     name: production
     action: stop
 
-
