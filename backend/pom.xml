@@ -117,4 +117,14 @@
         </plugins>
     </build>
 
+    
+    <distributionManagement>
+	 <repository>
+	      <id>sausage-store</id>
+	      <name>sausage-store</name>
+              <url>https://nexus.praktikum-services.tech/repository/std-ext-028-12-backend</url>
+	 </repository>
+    </distributionManagement>
+  
 </project>
+
