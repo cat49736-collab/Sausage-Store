@@ -54,6 +54,7 @@ deploy:
           #        cd /opt/sausage-store &&
           #        tar xzf sausage-store-${VERSION}.tar.gz &&
           #        sudo systemctl restart frontend.service"
+    - mkdir -p /var/www/sausage-store
     - rm -rf /var/www/sausage-store/*
     - tar -xzf sausage-store-${VERSION}.tar.gz -C /var/www/sausage-store/
     - systemctl restart frontend.service
