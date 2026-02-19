@@ -46,18 +46,30 @@ deploy:
   needs:
     - job: release
       artifacts: true
+  before_script:
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    - ssh-keyscan ${DEPLOY_HOST} >> ~/.ssh/known_hosts
   script:
-          ##    - scp frontend/sausage-store-${VERSION}.tar.gz ${DEPLOY_USER}@${DEPLOY_HOST}:/opt/sausage-store/
+    - scp sausage-store-${VERSION}.tar.gz ${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/
+    - ssh ${DEPLOY_USER}@${DEPLOY_HOST} "
+        mkdir -p /var/www/sausage-store &&
+        rm -rf /var/www/sausage-store/* &&
+        tar -xzf /tmp/sausage-store-${VERSION}.tar.gz -C /var/www/sausage-store &&
+        systemctl restart frontend.service
+      "
+      ##    - scp frontend/sausage-store-${VERSION}.tar.gz ${DEPLOY_USER}@${DEPLOY_HOST}:/opt/sausage-store/
           ##    - |
           ##    - ssh ${DEPLOY_USER}@${DEPLOY_HOST} "sudo systemctl restart frontend.service"
           #      ssh ${DEPLOY_USER}@${DEPLOY_HOST} "
           #        cd /opt/sausage-store &&
           #        tar xzf sausage-store-${VERSION}.tar.gz &&
           #        sudo systemctl restart frontend.service"
-    - mkdir -p /var/www/sausage-store
-    - rm -rf /var/www/sausage-store/*
-    - tar -xzf sausage-store-${VERSION}.tar.gz -C /var/www/sausage-store/
-    - systemctl restart frontend.service
+          #    - mkdir -p /var/www/sausage-store
+          #    - rm -rf /var/www/sausage-store/*
+          #    - tar -xzf sausage-store-${VERSION}.tar.gz -C /var/www/sausage-store/
+          #    - systemctl restart frontend.service
   environment:
     name: production
     url: http://localhost

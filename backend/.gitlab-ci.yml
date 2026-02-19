@@ -32,13 +32,14 @@ release:
   #  image: maven:3.8-openjdk-17
   script:
     - cd backend
-    - |  
-      mvn deploy -DskipTests \
-        -Dmaven.repo.local=${MAVEN_REPO_PATH} \
-        -DrepositoryId=sausage-store \
-        -Durl=https://nexus.praktikum-services.tech/repository/std-ext-028-12-backend \
-        -Dusername=${NEXUS_REPO_USER} \
-        -Dpassword=${NEXUS_REPO_PASS}
+    - mvn deploy -DskipTests -s settings.xml
+      ##    - |  
+      ##      mvn deploy -DskipTests \
+      ##        -Dmaven.repo.local=${MAVEN_REPO_PATH} \
+      ##        -DrepositoryId=sausage-store \
+      ##        -Durl=https://nexus.praktikum-services.tech/repository/std-ext-028-12-backend \
+      ##        -Dusername=${NEXUS_REPO_USER} \
+      ##        -Dpassword=${NEXUS_REPO_PASS}
         ##    - mvn deploy -DskipTests -s settings.xml -Dversion.application=${VERSION} -Dmaven.repo.local=${MAVEN_REPO_PATH}
       #  rules:
       #    - changes:
