@@ -56,10 +56,10 @@ deploy:
   script:
     - scp sausage-store-${VERSION}.tar.gz ${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/
     - ssh ${DEPLOY_USER}@${DEPLOY_HOST} "
-        mkdir -p /var/www/sausage-store &&
-        rm -rf /var/www/sausage-store/* &&
-        tar -xzf /tmp/sausage-store-${VERSION}.tar.gz -C /var/www/sausage-store &&
-        systemctl restart frontend.service
+        sudo mkdir -p /var/www/sausage-store &&
+        sudo rm -rf /var/www/sausage-store/* &&
+        sudo tar -xzf /tmp/sausage-store-${VERSION}.tar.gz -C /var/www/sausage-store &&
+        sudo systemctl restart frontend.service
       "
       ##    - scp frontend/sausage-store-${VERSION}.tar.gz ${DEPLOY_USER}@${DEPLOY_HOST}:/opt/sausage-store/
           ##    - |
