@@ -68,7 +68,7 @@ deploy:
   script:
     - scp backend/target/*.jar ${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/app.jar
     - ssh ${DEPLOY_USER}@${DEPLOY_HOST} "
-        sudo kdir -p /opt/sausage-store &&
+        sudo mkdir -p /opt/sausage-store &&
         sudo mv /tmp/app.jar /opt/sausage-store/app.jar &&
         sudo systemctl restart backend.service
       "
