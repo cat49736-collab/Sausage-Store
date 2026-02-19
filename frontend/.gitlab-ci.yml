@@ -37,12 +37,15 @@ release:
       #        - frontend/**/*
       #  needs:
       #    - build-frontend
-      ##  artifacts:
-      ##    paths:
-      ##      - sausage-store-${VERSION}.tar.gz
+  artifacts:
+    paths:
+      - sausage-store-${VERSION}.tar.gz
 
 deploy:
   stage: deploy
+  needs:
+    - job: release
+      artifacts: true
   script:
           ##    - scp frontend/sausage-store-${VERSION}.tar.gz ${DEPLOY_USER}@${DEPLOY_HOST}:/opt/sausage-store/
           ##    - |
@@ -67,9 +70,6 @@ deploy:
   only:
     changes:
       - frontend/**/*
-          ##  needs:
-          ##    - job: release
-          ##      artifacts: true
 
 rollback:
   stage: deploy
