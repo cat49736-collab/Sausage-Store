@@ -58,8 +58,8 @@ deploy:
   script:
           ##    - scp backend/target/*.jar ${DEPLOY_USER}@${DEPLOY_HOST}:/opt/sausage-store/backend.jar
           ##    - ssh ${DEPLOY_USER}@${DEPLOY_HOST} "sudo systemctl restart backend.service"
-    - sudo cp backend/target/*.jar /opt/sausage-store/app.jar
-    - sudo systemctl restart backend.service
+    - cp backend/target/*.jar /opt/sausage-store/app.jar
+    - systemctl restart backend.service
   environment:
     name: production
     url: http://localhost:8080
