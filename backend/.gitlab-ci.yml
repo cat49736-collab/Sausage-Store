@@ -63,3 +63,4 @@ rollback:
   environment:
     name: production
     action: stop
+
