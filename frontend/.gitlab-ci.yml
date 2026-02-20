@@ -98,3 +98,4 @@ deploy-frontend:
   only:
     changes:
       - frontend/**/*
+
