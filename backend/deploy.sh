@@ -16,6 +16,4 @@ sudo systemctl daemon-reload
 
 #Перезапускаем сервис сосисочной
 sudo systemctl restart backend.service
-
-#запускаем java-приложение в фоне
-nohup "java -jar sausage-store-${VERSION}.jar --server.port=9090 &"
+sudo systemctl status backend.service --no-pager

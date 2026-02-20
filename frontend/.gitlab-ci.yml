@@ -52,7 +52,7 @@ telegram-notification-frontend:
     - |
       curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
         -d chat_id=$TELEGRAM_CHAT_ID \
-        -d text="✅ Сборка frontend завершена успешно! Артефакты доступны по ссылке: $CI_PROJECT_URL/-/jobs/artifacts/$CI_COMMIT_SHA/download?job=build-frontend-code-job"
+        -d text="✅ Сборка frontend завершена успешно! Артефакты доступны по ссылке: $CI_PROJECT_URL/-/jobs/artifacts/$CI_COMMIT_SHA/download?job=build-frontend"
   only:
     variables:
       - $CI_COMMIT_MESSAGE =~ /send notification/
@@ -93,7 +93,7 @@ deploy-frontend:
     - ssh ${DEV_USER}@${DEV_HOST} export "CURRENT_VERSION=${VERSION}"; export "VERSION=${VERSION}"; export "DEV_HOST=${DEV_HOST}"; export "NEXUS_REPO_URL=${NEXUS_REPO_URL}"; export "NEXUS_REPO_FRONTEND_NAME=${NEXUS_REPO_FRONTEND_NAME}"; export "NEXUS_REPO_USER=${NEXUS_REPO_USER}"; export "NEXUS_REPO_PASS=${NEXUS_REPO_PASS}"; setsid /bin/bash -s  < ./frontend/deploy.sh 
 
   environment:
-    name: production
+    name: production-frontend
     url: http://localhost
   only:
     changes:
