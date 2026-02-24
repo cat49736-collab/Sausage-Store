@@ -1,4 +1,18 @@
-build-frontend-code-job:
+stages:
+  - build
+  - test
+  - notify
+  - release
+  - deploy
+
+variables:
+  VERSION: 1.0.${CI_PIPELINE_ID}
+
+cache:
+  paths:
+    - frontend/dist/frontend
+
+build-frontend:
   stage: build
   script:
     - cd frontend
@@ -29,7 +43,7 @@ sonarqube-frontend-sast:
     changes:
       - frontend/**/*
   needs:
-    - job: build-frontend-code-job
+    - job: build-frontend
       artifacts: true
 
 telegram-notification-frontend:
@@ -38,7 +52,7 @@ telegram-notification-frontend:
     - |
       curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
         -d chat_id=$TELEGRAM_CHAT_ID \
-        -d text="✅ Сборка frontend завершена успешно! Артефакты доступны по ссылке: $CI_PROJECT_URL/-/jobs/artifacts/$CI_COMMIT_SHA/download?job=build-frontend-code-job"
+        -d text="✅ Сборка frontend завершена успешно! Артефакты доступны по ссылке: $CI_PROJECT_URL/-/jobs/artifacts/$CI_COMMIT_SHA/download?job=build-frontend"
   only:
     variables:
       - $CI_COMMIT_MESSAGE =~ /send notification/
@@ -47,3 +61,55 @@ telegram-notification-frontend:
   needs:
     - job: sonarqube-frontend-sast
       artifacts: true
+
+release-frontend:
+  stage: release
+  script:
+    - tar czvf sausage-store-${VERSION}.tar.gz frontend/dist/frontend
+    - >
+      curl -v -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" --upload-file sausage-store-${VERSION}.tar.gz ${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz
+  only:
+    changes:
+    - frontend/**/* 
+  artifacts:
+    paths:
+      - sausage-store-${VERSION}.tar.gz
+
+deploy-frontend:
+  stage: deploy
+  image: alpine:latest
+  needs:
+    - job: release-frontend
+      artifacts: true
+  before_script:
+    - apk add --no-cache openssh-client
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    - echo "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts
+    - chmod 644 ~/.ssh/known_hosts
+  script:
+    - cd frontend
+    - scp frontend.service ${DEV_USER}@${DEV_HOST}:/tmp/frontend.service
+    - |
+      ssh ${DEV_USER}@${DEV_HOST} "
+        sudo mv /tmp/frontend.service /etc/systemd/system/frontend.service &&
+        sudo systemctl daemon-reload
+      "
+    - ssh ${DEV_USER}@${DEV_HOST} "
+        export VERSION=${VERSION};
+        export NEXUS_REPO_URL=${NEXUS_REPO_URL};
+        export NEXUS_REPO_FRONTEND_NAME=${NEXUS_REPO_FRONTEND_NAME};
+        export NEXUS_REPO_USER=${NEXUS_REPO_USER};
+        export NEXUS_REPO_PASS=${NEXUS_REPO_PASS};
+        bash -s
+      " < deploy.sh
+
+  environment:
+    name: production-frontend
+    url: http://${DEV_HOST}
+  only:
+    changes:
+      - frontend/**/*
+
+

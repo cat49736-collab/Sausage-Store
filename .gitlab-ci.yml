@@ -1,9 +1,23 @@
 stages:
-  - build
-  - test  
-  - notify
-  
-include:
-  - template: Security/SAST.gitlab-ci.yml 
-  - local: 'backend/.gitlab-ci.yml'
-  - local: 'frontend/.gitlab-ci.yml'
+  - module-pipelines
+
+frontend:
+  stage: module-pipelines
+  trigger:
+    include:
+      - local: "/frontend/.gitlab-ci.yml"
+    strategy: depend
+  rules:
+    - changes:
+        - frontend/**/*
+
+backend:
+  stage: module-pipelines
+  trigger:
+    include:
+      - template: Security/SAST.gitlab-ci.yml 
+      - local: "/backend/.gitlab-ci.yml"
+    strategy: depend
+  rules:
+    - changes:
+        - backend/**/*
