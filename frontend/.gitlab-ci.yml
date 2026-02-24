@@ -107,7 +107,7 @@ deploy-frontend:
 
   environment:
     name: production-frontend
-    url: http://localhost
+    url: http://${DEV_HOST}
   only:
     changes:
       - frontend/**/*

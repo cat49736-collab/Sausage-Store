@@ -36,7 +36,6 @@ build-backend:
 #--------------------------------
 semgrep-sast:
   stage: test
-  image: registry.gitlab.com/gitlab-org/security-products/analyzers/semgrep:latest
   variables:
     SAST_SCANNER: "semgrep"
     SEMGREP_RULE_CONFIGS: "auto"

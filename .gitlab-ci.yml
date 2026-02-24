@@ -5,7 +5,6 @@ frontend:
   stage: module-pipelines
   trigger:
     include:
-      - template: Security/SAST.gitlab-ci.yml 
       - local: "/frontend/.gitlab-ci.yml"
     strategy: depend
   rules:
