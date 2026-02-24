@@ -114,7 +114,12 @@ deploy-backend:
     - chmod 644 ~/.ssh/known_hosts
   script:
     - cd backend
-    - sudo scp backend.service ${DEV_USER}@${DEV_HOST}:/home/${DEV_USER}/backend.service
+    - scp backend.service ${DEV_USER}@${DEV_HOST}:/tmp/backend.service
+    - |
+      ssh ${DEV_USER}@${DEV_HOST} "
+        sudo mv /tmp/backend.service /etc/systemd/system/backend.service &&
+        sudo systemctl daemon-reload
+      "      
     - ssh ${DEV_USER}@${DEV_HOST} export "CURRENT_VERSION=${VERSION}"; export "VERSION=${VERSION}"; export "DEV_HOST=${DEV_HOST}"; export "NEXUS_REPO_URL=${NEXUS_REPO_URL}"; export "NEXUS_REPO_BACKEND_NAME=${NEXUS_REPO_BACKEND_NAME}"; export "NEXUS_REPO_USER=${NEXUS_REPO_USER}"; export "NEXUS_REPO_PASS=${NEXUS_REPO_PASS}"; setsid /bin/bash -s  < ./backend/deploy.sh 
  
   environment:
