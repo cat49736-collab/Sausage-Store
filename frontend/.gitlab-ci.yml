@@ -93,7 +93,7 @@ deploy-frontend:
     - scp frontend.service ${DEV_USER}@${DEV_HOST}:~/frontend.service
     - |
       ssh ${DEV_USER}@${DEV_HOST} "
-        sudo mv /tmp/frontend.service /etc/systemd/system/frontend.service &&
+        sudo mv $HOME/frontend.service /etc/systemd/system/frontend.service &&
         sudo systemctl daemon-reload
       "
     - ssh ${DEV_USER}@${DEV_HOST} "

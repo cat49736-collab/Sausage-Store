@@ -126,7 +126,7 @@ deploy-backend:
     - scp backend.service ${DEV_USER}@${DEV_HOST}:~/backend.service
     - |
       ssh ${DEV_USER}@${DEV_HOST} "
-        sudo mv /tmp/backend.service /etc/systemd/system/backend.service &&
+        sudo mv $HOME/backend.service /etc/systemd/system/backend.service &&
         sudo systemctl daemon-reload
       "      
     - ssh ${DEV_USER}@${DEV_HOST} "
