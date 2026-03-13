@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReportGeneratorTask.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">sausage-store</a> &gt; <a href="index.source.html" class="el_package">com.yandex.practicum.devops.task</a> &gt; <span class="el_source">ReportGeneratorTask.java</span></div><h1>ReportGeneratorTask.java</h1><pre class="source lang-java linenums">package com.yandex.practicum.devops.task;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.annotation.Scheduled;
+
+@EnableScheduling
+@Configuration
+<span class="fc" id="L11">public class ReportGeneratorTask {</span>
+<span class="fc" id="L12">    Logger reporter = LoggerFactory.getLogger(&quot;ReportGenerator&quot;);</span>
+<span class="fc" id="L13">    Logger logger = LoggerFactory.getLogger(ReportGeneratorTask.class);</span>
+
+    @Scheduled(fixedDelay = 60000)
+    public void generate() {
+<span class="fc" id="L17">        logger.info(&quot;Generate report&quot;);</span>
+<span class="fc" id="L18">        reporter.info(&quot;VERY IMPORTANT REPORT START&quot;);</span>
+<span class="fc" id="L19">        reporter.info(&quot;___________________________&quot;);</span>
+<span class="fc" id="L20">        reporter.info(&quot;&gt;&gt;&gt;&gt;&gt;&gt;&gt;&gt;&gt;&gt;&gt; 42 &lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&quot;);</span>
+<span class="fc" id="L21">        reporter.info(&quot;___________________________&quot;);</span>
+<span class="fc" id="L22">        reporter.info(&quot;VERY IMPORTANT REPORT END&quot;);</span>
+<span class="fc" id="L23">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>
