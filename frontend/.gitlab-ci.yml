@@ -91,12 +91,6 @@ deploy-frontend:
   script:
     - cd frontend
     - scp frontend.service ${DEV_USER}@${DEV_HOST}:/home/${DEV_USER}/frontend.service
-    - |
-      ssh ${DEV_USER}@${DEV_HOST} "
-        sudo mv /home/${DEV_USER}/frontend.service /etc/systemd/system/frontend.service &&
-        sudo systemctl daemon-reload &&
-        sudo systemctl restart frontend.service       
-      "
     - ssh ${DEV_USER}@${DEV_HOST} "
         export VERSION=${VERSION};
         export NEXUS_REPO_URL=${NEXUS_REPO_URL};
