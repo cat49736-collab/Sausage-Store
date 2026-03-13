@@ -90,7 +90,7 @@ deploy-frontend:
     - chmod 644 ~/.ssh/known_hosts
   script:
     - cd frontend
-    - scp frontend.service ${DEV_USER}@${DEV_HOST}:/tmp/frontend.service
+    - scp frontend.service ${DEV_USER}@${DEV_HOST}:~/frontend.service
     - |
       ssh ${DEV_USER}@${DEV_HOST} "
         sudo mv /tmp/frontend.service /etc/systemd/system/frontend.service &&

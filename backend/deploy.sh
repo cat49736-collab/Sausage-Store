@@ -4,7 +4,7 @@
 set -xe
 
 #Перезаливаем дескриптор сервиса на ВМ для деплоя
-sudo cp -rf backend.service /etc/systemd/system/backend.service
+sudo cp -rf "$HOME/backend.service" /etc/systemd/system/backend.service
 sudo rm -f /home/backend/sausage-store.jar||true
 
 #Переносим артефакт в нужную папку

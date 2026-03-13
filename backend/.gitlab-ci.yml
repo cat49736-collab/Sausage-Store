@@ -123,7 +123,7 @@ deploy-backend:
     - chmod 644 ~/.ssh/known_hosts
   script:
     - cd backend
-    - scp backend.service ${DEV_USER}@${DEV_HOST}:/tmp/backend.service
+    - scp backend.service ${DEV_USER}@${DEV_HOST}:~/backend.service
     - |
       ssh ${DEV_USER}@${DEV_HOST} "
         sudo mv /tmp/backend.service /etc/systemd/system/backend.service &&
