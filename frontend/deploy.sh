@@ -4,7 +4,7 @@
 set -xe
 
 #Перезаливаем дескриптор сервиса на ВМ для деплоя
-sudo cp -rf frontend.service /etc/systemd/system/frontend.service
+sudo cp -rf /tmp/frontend.service /etc/systemd/system/frontend.service
 sudo rm -f /home/frontend/sausage-store.tar.gz||true
 
 #Переносим артефакт в нужную папку
