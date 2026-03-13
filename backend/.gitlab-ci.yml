@@ -123,11 +123,12 @@ deploy-backend:
     - chmod 644 ~/.ssh/known_hosts
   script:
     - cd backend
-    - scp backend.service ${DEV_USER}@${DEV_HOST}:~/backend.service
+    - scp backend.service ${DEV_USER}@${DEV_HOST}:/home/${DEV_USER}/backend.service
     - |
       ssh ${DEV_USER}@${DEV_HOST} "
-        sudo mv $HOME/backend.service /etc/systemd/system/backend.service &&
-        sudo systemctl daemon-reload
+        sudo mv /home/${DEV_USER}/backend.service /etc/systemd/system/backend.service &&
+        sudo systemctl daemon-reload &&
+        sudo systemctl restart backend.service
       "      
     - ssh ${DEV_USER}@${DEV_HOST} "
         export VERSION=${VERSION};

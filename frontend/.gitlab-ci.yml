@@ -90,11 +90,12 @@ deploy-frontend:
     - chmod 644 ~/.ssh/known_hosts
   script:
     - cd frontend
-    - scp frontend.service ${DEV_USER}@${DEV_HOST}:~/frontend.service
+    - scp frontend.service ${DEV_USER}@${DEV_HOST}:/home/${DEV_USER}/frontend.service
     - |
       ssh ${DEV_USER}@${DEV_HOST} "
-        sudo mv $HOME/frontend.service /etc/systemd/system/frontend.service &&
-        sudo systemctl daemon-reload
+        sudo mv /home/${DEV_USER}/frontend.service /etc/systemd/system/frontend.service &&
+        sudo systemctl daemon-reload &&
+        sudo systemctl restart frontend.service       
       "
     - ssh ${DEV_USER}@${DEV_HOST} "
         export VERSION=${VERSION};
