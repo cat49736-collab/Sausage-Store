@@ -16,9 +16,14 @@ cache:
 
 build-backend:
   stage: build
+  variables:
+    SPRING_FLYWAY_ENABLED: "false"
+    LOG_PATH: "/tmp/sausage-store/logs"
+    REPORT_PATH: "/tmp/sausage-store/reports"
   script:
+    - mkdir -p "$LOG_PATH" "$REPORT_PATH"
     - cd backend
-    - mvn package -Dversion.application=${VERSION} -Dmaven.repo.local=${MAVEN_REPO_PATH}
+    - mvn clean package -Dversion.application=${VERSION} -Dmaven.repo.local=${MAVEN_REPO_PATH}
   only:
     changes:
       - backend/**/*
