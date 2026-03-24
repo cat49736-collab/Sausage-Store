@@ -11,14 +11,11 @@ variables:
   JAVA_OPTS: -XX:MaxRAMPercentage=90 # для того, чтобы Maven не съел всю свободную оперативку
 
 cache:
-  key: maven-cache
   paths:
     - ${CI_PROJECT_DIR}/.m2/repository
-  policy: pull-push
 
 build-backend:
   stage: build
-  image: maven:3.8.6-openjdk-16
   variables:
     SPRING_FLYWAY_ENABLED: "false"
     LOG_PATH: "/tmp/sausage-store/logs"
@@ -33,7 +30,12 @@ build-backend:
   artifacts:
     paths:
       - backend/target/*.jar
-
+  cache:
+    key: maven-cache
+    paths:
+      - ${CI_PROJECT_DIR}/.m2/repository
+    policy: pull-push
+    
 #--------------------------------
 #      Gitlab SAST (Semgrep)
 #--------------------------------
