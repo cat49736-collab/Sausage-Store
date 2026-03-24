@@ -103,7 +103,6 @@ telegram-notification-backend:
 
 release-backend:
   stage: release
-  image: maven:3.8.6-openjdk-16
   script:
     - cd backend
     - mvn -B deploy -DskipTests -s settings.xml -Drevision=${VERSION} -Dmaven.repo.local=${MAVEN_REPO_PATH}
