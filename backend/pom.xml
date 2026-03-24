@@ -10,10 +10,11 @@
     </parent>
     <groupId>com.yandex.practicum.devops</groupId>
     <artifactId>sausage-store</artifactId>
-    <version>0.0.1</version>
+    <version>${revision}</version>
     <name>sausage-store</name>
     <description>Backend for sausage-store</description>
     <properties>
+        <revision>0.0.1</revision>
         <java.version>16</java.version>
         <sonar.projectKey>test_manual</sonar.projectKey>
         <sonar.qualitygate.wait>true</sonar.qualitygate.wait>
@@ -25,10 +26,16 @@
     </properties>
     <dependencies>
 
-       <dependency>
+        <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <version>42.5.4</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+            <version>8.0.5</version>
         </dependency>
 
         <dependency>

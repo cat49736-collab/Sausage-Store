@@ -5,12 +5,27 @@ After=network.target
 [Service]
 Type=simple
 User=backend
+Group=backend
+
 WorkingDirectory=/opt/sausage-store
-Environment=REPORT_PATH=/var/sausage-store/reports
-Environment=LOG_PATH=/var/sausage-store/logs
-ExecStart=/usr/bin/java -jar /opt/sausage-store/bin/sausage-store-0.0.1-SNAPSHOT.jar
+
+Environment="REPORT_PATH=/var/sausage-store/reports"
+Environment="LOG_PATH=/var/sausage-store/logs"
+
+Environment=PSQL_USER="std-ext-028-12"
+Environment=PSQL_PASSWORD="Testusr1234"
+Environment=PSQL_HOST="rc1b-9l4s7gem400cgpdj.mdb.yandexcloud.net"
+Environment=PSQL_DBNAME="std-ext-028-12"
+Environment=PSQL_PORT="6432"
+
+Environment="SPRING_DATASOURCE_URL=jdbc:postgresql://rc1b-9l4s7gem400cgpdj.mdb.yandexcloud.net:6432/std-ext-028-12?ssl=true&sslmode=verify-full"
+Environment="SPRING_DATASOURCE_USERNAME=std-ext-028-12"
+Environment="SPRING_DATASOURCE_PASSWORD=Testusr1234"
+
+ExecStart=/usr/bin/java -jar /opt/sausage-store/bin/sausage-store.jar
+SuccessExitStatus=143
 Restart=always
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target
-
