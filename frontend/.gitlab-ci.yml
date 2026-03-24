@@ -47,9 +47,6 @@ sonarqube-frontend-sast:
   only:
     changes:
       - frontend/**/*
-  needs:
-    - job: build-frontend
-      artifacts: true
 
 telegram-notification-frontend:
   stage: notify
@@ -65,13 +62,15 @@ telegram-notification-frontend:
       - frontend/**/*
   needs:
     - job: sonarqube-frontend-sast
-      artifacts: true
+      artifacts: false
 
 release-frontend:
   stage: release
   needs:
     - job: build-frontend
       artifacts: true
+    - job: sonarqube-frontend-sast
+      artifacts: false
   script:
     - test -d frontend/dist/frontend
     - tar czvf sausage-store-${VERSION}.tar.gz frontend/dist/frontend
@@ -86,9 +85,6 @@ release-frontend:
   artifacts:
     paths:
       - sausage-store-${VERSION}.tar.gz
-  needs:
-    - job: sonarqube-frontend-sast
-      artifacts: false
 
 deploy-frontend:
   stage: deploy
