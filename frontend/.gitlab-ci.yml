@@ -10,7 +10,7 @@ variables:
 
 cache:
   paths:
-    - frontend/dist/frontend
+    - frontend/node_modules/
 
 build-frontend:
   stage: build
@@ -18,6 +18,7 @@ build-frontend:
     - cd frontend
     - npm install
     - npm run build
+    - test -d dist/frontend
   only:
     changes:
       - frontend/**/*
@@ -33,18 +34,19 @@ sonarqube-frontend-sast:
   image: sonarsource/sonar-scanner-cli:latest
   script:
     - cd frontend
-    - sonar-scanner
-      -Dsonar.projectKey="$SONAR_PROJECT_KEY_FRONT"
-      -Dsonar.host.url="$SONARQUBE_URL"
-      -Dsonar.login="$SONAR_LOGIN_FRONT"
-      -Dsonar.sources="."
-      -Dsonar.sourceEncoding="UTF-8"
+    - |
+      sonar-scanner \
+        -Dsonar.projectKey="$SONAR_PROJECT_KEY_FRONT" \
+        -Dsonar.host.url="$SONARQUBE_URL" \
+        -Dsonar.login="$SONAR_LOGIN_FRONT" \
+        -Dsonar.sources="src" \
+        -Dsonar.tests="src" \
+        -Dsonar.test.inclusions="src/**/*.spec.ts" \
+        -Dsonar.exclusions="**/node_modules/**,**/dist/**,**/coverage/**,**/e2e/**,src/**/*.spec.ts" \
+        -Dsonar.sourceEncoding="UTF-8"
   only:
     changes:
       - frontend/**/*
-  needs:
-    - job: build-frontend
-      artifacts: true
 
 telegram-notification-frontend:
   stage: notify
@@ -60,14 +62,23 @@ telegram-notification-frontend:
       - frontend/**/*
   needs:
     - job: sonarqube-frontend-sast
-      artifacts: true
+      artifacts: false
 
 release-frontend:
   stage: release
+  needs:
+    - job: build-frontend
+      artifacts: true
+    - job: sonarqube-frontend-sast
+      artifacts: false
   script:
+    - test -d frontend/dist/frontend
     - tar czvf sausage-store-${VERSION}.tar.gz frontend/dist/frontend
     - >
-      curl -v -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" --upload-file sausage-store-${VERSION}.tar.gz ${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz
+      curl --fail --show-error --location
+      -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}"
+      --upload-file sausage-store-${VERSION}.tar.gz
+      "${NEXUS_REPO_URL}/repository/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz"
   only:
     changes:
     - frontend/**/* 
@@ -90,12 +101,7 @@ deploy-frontend:
     - chmod 644 ~/.ssh/known_hosts
   script:
     - cd frontend
-    - scp frontend.service ${DEV_USER}@${DEV_HOST}:/tmp/frontend.service
-    - |
-      ssh ${DEV_USER}@${DEV_HOST} "
-        sudo mv /tmp/frontend.service /etc/systemd/system/frontend.service &&
-        sudo systemctl daemon-reload
-      "
+    - scp frontend.service ${DEV_USER}@${DEV_HOST}:/home/${DEV_USER}/frontend.service
     - ssh ${DEV_USER}@${DEV_HOST} "
         export VERSION=${VERSION};
         export NEXUS_REPO_URL=${NEXUS_REPO_URL};
@@ -110,6 +116,4 @@ deploy-frontend:
     url: http://${DEV_HOST}
   only:
     changes:
-      - frontend/**/*
-
-
+      - frontend/**/*      

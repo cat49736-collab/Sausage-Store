@@ -16,9 +16,14 @@ cache:
 
 build-backend:
   stage: build
+  variables:
+    SPRING_FLYWAY_ENABLED: "false"
+    LOG_PATH: "/tmp/sausage-store/logs"
+    REPORT_PATH: "/tmp/sausage-store/reports"
   script:
+    - mkdir -p "$LOG_PATH" "$REPORT_PATH"
     - cd backend
-    - mvn package -Dversion.application=${VERSION} -Dmaven.repo.local=${MAVEN_REPO_PATH}
+    - mvn -B clean package -Drevision=${VERSION} -Dmaven.repo.local=${MAVEN_REPO_PATH}
   only:
     changes:
       - backend/**/*
@@ -30,7 +35,7 @@ build-backend:
     paths:
       - ${CI_PROJECT_DIR}/.m2/repository
     policy: pull-push
-
+    
 #--------------------------------
 #      Gitlab SAST (Semgrep)
 #--------------------------------
@@ -48,17 +53,24 @@ semgrep-sast:
   needs:
     - job: build-backend
       artifacts: true
-
+        
 #--------------------------------
 #      SonarQube SAST backend
 #--------------------------------
 sonarqube-backend-sast:
   stage: test
   image: maven:3.8-openjdk-16  # Образ с Maven и Java 16
+  variables:
+    SPRING_FLYWAY_ENABLED: "false"
+    LOG_PATH: "/tmp/sausage-store/logs"
+    REPORT_PATH: "/tmp/sausage-store/reports"
   script:
+    - mkdir -p "$LOG_PATH" "$REPORT_PATH"
     - cd backend
     - |
-      mvn verify sonar:sonar \
+      mvn -B verify sonar:sonar \
+      -Drevision=${VERSION} \
+      -Dmaven.repo.local=${MAVEN_REPO_PATH} \
       -Dsonar.projectKey=${SONAR_PROJECT_KEY_BACK} \
       -Dsonar.host.url=${SONARQUBE_URL} \
       -Dsonar.login=${SONAR_LOGIN_BACK} \
@@ -72,7 +84,7 @@ sonarqube-backend-sast:
     paths:
       - ${CI_PROJECT_DIR}/.m2/repository
     policy: pull
-    
+        
 telegram-notification-backend:
   stage: notify
   script:
@@ -93,11 +105,14 @@ release-backend:
   stage: release
   script:
     - cd backend
-    - mvn deploy -DskipTests -s settings.xml -Dversion.application=${VERSION} -Dmaven.repo.local=${MAVEN_REPO_PATH}
+    - mvn -B deploy -DskipTests -s settings.xml -Drevision=${VERSION} -Dmaven.repo.local=${MAVEN_REPO_PATH}
   only:
     changes:
       - backend/**/*
-
+  needs:
+    - job: sonarqube-backend-sast
+      artifacts: false
+      
 deploy-backend:
   stage: deploy
   image: alpine:latest
@@ -113,13 +128,9 @@ deploy-backend:
     - chmod 644 ~/.ssh/known_hosts
   script:
     - cd backend
-    - scp backend.service ${DEV_USER}@${DEV_HOST}:/tmp/backend.service
+    - scp backend.service ${DEV_USER}@${DEV_HOST}:/home/${DEV_USER}/backend.service
     - |
       ssh ${DEV_USER}@${DEV_HOST} "
-        sudo mv /tmp/backend.service /etc/systemd/system/backend.service &&
-        sudo systemctl daemon-reload
-      "      
-    - ssh ${DEV_USER}@${DEV_HOST} "
         export VERSION=${VERSION};
         export NEXUS_REPO_URL=${NEXUS_REPO_URL};
         export NEXUS_REPO_BACKEND_NAME=${NEXUS_REPO_BACKEND_NAME};
@@ -134,3 +145,4 @@ deploy-backend:
   only:
     changes:
       - backend/**/*
+
