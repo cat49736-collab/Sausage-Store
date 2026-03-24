@@ -51,9 +51,6 @@ semgrep-sast:
   needs:
     - job: build-backend
       artifacts: true
-  only:
-    changes:
-      - backend/**/*
         
 #--------------------------------
 #      SonarQube SAST backend
@@ -85,9 +82,6 @@ sonarqube-backend-sast:
     paths:
       - ${CI_PROJECT_DIR}/.m2/repository
     policy: pull
-  only:
-    changes:
-      - backend/**/*
         
 telegram-notification-backend:
   stage: notify

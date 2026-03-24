@@ -67,7 +67,7 @@ telegram-notification-frontend:
 release-frontend:
   stage: release
   needs:
-    - job: sonarqube-frontend-sast
+    - job: build-frontend
       artifacts: true
   script:
     - test -d frontend/dist/frontend
@@ -115,5 +115,3 @@ deploy-frontend:
   only:
     changes:
       - frontend/**/*
-
-
