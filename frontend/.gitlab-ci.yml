@@ -34,15 +34,16 @@ sonarqube-frontend-sast:
   image: sonarsource/sonar-scanner-cli:latest
   script:
     - cd frontend
-    - sonar-scanner \
-      -Dsonar.projectKey="$SONAR_PROJECT_KEY_FRONT" \
-      -Dsonar.host.url="$SONARQUBE_URL" \
-      -Dsonar.login="$SONAR_LOGIN_FRONT" \
-      -Dsonar.sources="src" \
-      -Dsonar.tests="src" \
-      -Dsonar.test.inclusions="src/**/*.spec.ts" \
-      -Dsonar.exclusions="**/node_modules/**,**/dist/**,**/coverage/**,**/e2e/**,src/**/*.spec.ts" \
-      -Dsonar.sourceEncoding="UTF-8"
+    - |
+      sonar-scanner \
+        -Dsonar.projectKey="$SONAR_PROJECT_KEY_FRONT" \
+        -Dsonar.host.url="$SONARQUBE_URL" \
+        -Dsonar.login="$SONAR_LOGIN_FRONT" \
+        -Dsonar.sources="src" \
+        -Dsonar.tests="src" \
+        -Dsonar.test.inclusions="src/**/*.spec.ts" \
+        -Dsonar.exclusions="**/node_modules/**,**/dist/**,**/coverage/**,**/e2e/**,src/**/*.spec.ts" \
+        -Dsonar.sourceEncoding="UTF-8"
   only:
     changes:
       - frontend/**/*
