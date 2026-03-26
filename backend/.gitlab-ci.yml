@@ -131,11 +131,12 @@ deploy-backend:
     - scp backend.service ${DEV_USER}@${DEV_HOST}:/home/${DEV_USER}/backend.service
     - |
       ssh ${DEV_USER}@${DEV_HOST} "
-        export VERSION=${VERSION};
-        export NEXUS_REPO_URL=${NEXUS_REPO_URL};
-        export NEXUS_REPO_BACKEND_NAME=${NEXUS_REPO_BACKEND_NAME};
-        export NEXUS_REPO_USER=${NEXUS_REPO_USER};
-        export NEXUS_REPO_PASS=${NEXUS_REPO_PASS};
+        export DB_PASSWORD='${DB_PASSWORD}';
+        export VERSION='${VERSION}';
+        export NEXUS_REPO_URL='${NEXUS_REPO_URL}';
+        export NEXUS_REPO_BACKEND_NAME='${NEXUS_REPO_BACKEND_NAME}';
+        export NEXUS_REPO_USER='${NEXUS_REPO_USER}';
+        export NEXUS_REPO_PASS='${NEXUS_REPO_PASS}';
         bash -s
       " < deploy.sh
  

@@ -9,12 +9,13 @@ Group=backend
 
 WorkingDirectory=/opt/sausage-store
 
+EnvironmentFile=/etc/sausage-store/backend.env
+
 Environment="REPORT_PATH=/var/sausage-store/reports"
 Environment="LOG_PATH=/var/sausage-store/logs"
 
 #PostgreSQL
 Environment=PSQL_USER="std-ext-028-12"
-Environment=PSQL_PASSWORD="Testusr1234"
 Environment=PSQL_HOST="rc1b-9l4s7gem400cgpdj.mdb.yandexcloud.net"
 Environment=PSQL_DBNAME="std-ext-028-12"
 Environment=PSQL_PORT="6432"
@@ -22,17 +23,16 @@ Environment=PSQL_PORT="6432"
 #PostgreSQL via Spring props
 Environment=SPRING_DATASOURCE_URL=jdbc:postgresql://rc1b-9l4s7gem400cgpdj.mdb.yandexcloud.net:6432/std-ext-028-12?ssl=true&sslmode=verify-full
 Environment=SPRING_DATASOURCE_USERNAME=std-ext-028-12
-Environment=SPRING_DATASOURCE_PASSWORD=Testusr1234
+Environment=SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
 
 #MongoBD
 Environment=MONGO_USER="std-ext-028-12"
-Environment=MONGO_PASSWORD="Testusr1234"
 Environment=MONGO_HOST="rc1b-aoneasa5cshk6o30.mdb.yandexcloud.net"
 Environment=MONGO_PORT="27018"
 Environment=MONGO_DATABASE="std-ext-028-12"
 
 #Mongo via Spring props
-Environment="SPRING_DATA_MONGODB_URI=mongodb://std-ext-028-12:Testusr1234@rc1b-aoneasa5cshk6o30.mdb.yandexcloud.net:27018/std-ext-028-12?tls=true&replicaSet=rs01"
+Environment="SPRING_DATA_MONGODB_URI=mongodb://std-ext-028-12:${DB_PASSWORD}@rc1b-aoneasa5cshk6o30.mdb.yandexcloud.net:27018/std-ext-028-12?tls=true&replicaSet=rs01"
 
 ExecStart=/usr/bin/java -jar /opt/sausage-store/bin/sausage-store.jar
 SuccessExitStatus=143
