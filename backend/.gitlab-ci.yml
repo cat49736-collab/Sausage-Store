@@ -26,20 +26,8 @@ build-backend:
       - backend/**/*
   # переменные CI_REGISTRY_USER, CI_REGISTRY_PASSWORD, CI_REGISTRY генерятся Гитлабом, их задавать не надо
   script:
-    - mkdir -p /kaniko/.docker
-    - >
-      cat > /kaniko/.docker/config.json <<EOF
-      {
-        "auths": {
-          "${CI_REGISTRY}": {
-            "username": "${CI_REGISTRY_USER}",
-            "password": "${CI_REGISTRY_PASSWORD}"
-          }
-        }
-      }
-      EOF
-    - >
-      /kaniko/executor
+    - echo "test"
+    - /kaniko/executor
       --context "${CI_PROJECT_DIR}/backend"
       --dockerfile "${CI_PROJECT_DIR}/backend/Dockerfile"
       --destination "${CI_REGISTRY_IMAGE}/sausage-backend:$CI_COMMIT_SHA"
@@ -103,10 +91,10 @@ telegram-notification-backend:
     - |
       curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
         -d chat_id=$TELEGRAM_CHAT_ID \
-        --data-urlencode "text=✅ Backend успешно собран, опубликован и задеплоен
-Версия: ${VERSION}
-Образ: ${DOCKER_IMAGE_BACKEND}:${VERSION}
-Pipeline: ${CI_PIPELINE_URL}"
+        --data-urlencode text="✅ Backend успешно собран, опубликован и задеплоен \
+        Версия: ${VERSION} \
+        Образ: ${DOCKER_IMAGE_BACKEND}:${VERSION} \
+        Pipeline: ${CI_PIPELINE_URL}"
   only:
     variables:
       - $CI_COMMIT_MESSAGE =~ /send notification/
