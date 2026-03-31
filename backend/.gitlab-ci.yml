@@ -39,9 +39,6 @@ build-backend:
 #--------------------------------
 semgrep-sast:
   stage: test
-  only:
-    changes:
-      - backend/**/*
   script:
     - semgrep scan --config auto --gitlab-sast --output gl-sast-report.json backend
   artifacts:
@@ -135,16 +132,17 @@ deploy-backend:
     changes:
       - backend/**/*
   before_script:
-    - apk add --no-cache openssh-client bash gettext
-    - eval $(ssh-agent -s)
-    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+    - apk add --no-cache openssh-client
     - mkdir -p ~/.ssh
-    - chmod 700 ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
     - echo "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts
     - chmod 644 ~/.ssh/known_hosts
 # подставим переменные в скрипт deploy.sh и выполним его на целевом хосте, где развернем сосисочный бэкенд    
   script:
-    - envsubst < ./backend/deploy.sh | ssh ${DEV_USER}@${DEV_HOST}
+    - envsubst < ./backend/deploy.sh
+    - |
+       ssh ${DEV_USER}@${DEV_HOST}
   environment:
     name: production-backend
     url: http://${DEV_HOST}:8080

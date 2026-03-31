@@ -97,17 +97,18 @@ deploy-frontend:
     changes:
       - frontend/**/*
   before_script:
-    - apk add --no-cache openssh-client bash gettext
-    - eval "$(ssh-agent -s)"
-    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+    - apk add --no-cache openssh-client
     - mkdir -p ~/.ssh
-    - chmod 700 ~/.ssh
-    - echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    - echo "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts
     - chmod 644 ~/.ssh/known_hosts
   script:
-    - ssh "${DEV_USER}@${DEV_HOST}" "mkdir -p /tmp/${CI_PROJECT_DIR}/frontend/"
-    - scp ./frontend/default.conf "${DEV_USER}@${DEV_HOST}:/tmp/${CI_PROJECT_DIR}/frontend/default.conf"
-    - envsubst < ./frontend/deploy.sh | ssh "${DEV_USER}@${DEV_HOST}" "bash -s"
+    - ssh ${DEV_USER}@${DEV_HOST}" "mkdir -p /tmp/${CI_PROJECT_DIR}/frontend/"
+    - scp ./frontend/default.conf ${DEV_USER}@${DEV_HOST}:/tmp/${CI_PROJECT_DIR}/frontend/default.conf
+    - envsubst < ./frontend/deploy.sh
+    - |
+    - ssh ${DEV_USER}@${DEV_HOST} bash -s
   environment:
     name: production-frontend
     url: http://${DEV_HOST}
