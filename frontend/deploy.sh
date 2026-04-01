@@ -38,7 +38,7 @@ for i in $(seq 1 15); do
   sleep 2
 done
 
-test -f /tmp/default.conf
+test -f /tmp/frontend/default.conf
 
 sudo docker run -d \
   --name sausage-frontend \

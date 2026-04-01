@@ -106,7 +106,7 @@ telegram-notification-frontend:
     - |
       curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
         -d chat_id=$TELEGRAM_CHAT_ID \
-        --data-urlencode text="✅ Frontend успешно собран, опубликован и задеплоен \n Версия: ${VERSION} \n Образ: ${DOCKER_IMAGE_FRONTEND}:${VERSION} \n Pipeline: ${CI_PIPELINE_URL}"
+        --data-urlencode text="✅ Frontend успешно собран, опубликован и задеплоен \ Версия: ${VERSION} \ Образ: ${DOCKER_IMAGE_FRONTEND}:${VERSION} \ Pipeline: ${CI_PIPELINE_URL}"
   only:
     variables:
       - $CI_COMMIT_MESSAGE =~ /send notification/
