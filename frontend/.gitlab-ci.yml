@@ -93,7 +93,8 @@ deploy-frontend:
     - echo "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts
     - chmod 644 ~/.ssh/known_hosts
   script:
-    - scp ./frontend/default.conf ${DEV_USER}@${DEV_HOST}:/tmp/default.conf
+    - ssh ${DEV_USER}@${DEV_HOST} "rm -rf /tmp/frontend && mkdir -p /tmp/frontend"
+    - scp ./frontend/default.conf ${DEV_USER}@${DEV_HOST}:/tmp/frontend/default.conf
     - envsubst < ./frontend/deploy.sh | ssh "${DEV_USER}@${DEV_HOST}" "bash -s"
   environment:
     name: production-frontend
@@ -105,7 +106,7 @@ telegram-notification-frontend:
     - |
       curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
         -d chat_id=$TELEGRAM_CHAT_ID \
-        --data-urlencode text="✅ Frontend успешно собран, опубликован и задеплоен\nВерсия: ${VERSION}\nОбраз: ${DOCKER_IMAGE_FRONTEND}:${VERSION}\nPipeline: ${CI_PIPELINE_URL}"
+        --data-urlencode text="✅ Frontend успешно собран, опубликован и задеплоен \n Версия: ${VERSION} \n Образ: ${DOCKER_IMAGE_FRONTEND}:${VERSION} \n Pipeline: ${CI_PIPELINE_URL}"
   only:
     variables:
       - $CI_COMMIT_MESSAGE =~ /send notification/

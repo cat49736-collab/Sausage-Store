@@ -134,7 +134,7 @@ telegram-notification-backend:
     - |
       curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
         -d chat_id=$TELEGRAM_CHAT_ID \
-        --data-urlencode text="✅ Backend успешно собран, опубликован и задеплоен\nВерсия: ${VERSION}\nОбраз: ${DOCKER_IMAGE_BACKEND}:${VERSION}\nPipeline: ${CI_PIPELINE_URL}"
+        --data-urlencode text="✅ Backend успешно собран, опубликован и задеплоен \n Версия: ${VERSION} \n Образ: ${DOCKER_IMAGE_BACKEND}:${VERSION} \n Pipeline: ${CI_PIPELINE_URL}"
   only:
     variables:
       - $CI_COMMIT_MESSAGE =~ /send notification/
