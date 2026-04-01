@@ -103,16 +103,9 @@ telegram-notification-frontend:
   stage: notify
   script:
     - |
-      MESSAGE=$(cat <<EOF
-✅ Frontend успешно собран, опубликован и задеплоен
-Версия: ${VERSION}
-Образ: ${DOCKER_IMAGE_FRONTEND}:${VERSION}
-Pipeline: ${CI_PIPELINE_URL}
-EOF
-)
       curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
         -d chat_id=$TELEGRAM_CHAT_ID \
-        --data-urlencode text=$MESSAGE
+        --data-urlencode text="✅ Frontend успешно собран, опубликован и задеплоен%0AВерсия: ${VERSION}%0АОбраз: ${DOCKER_IMAGE_FRONTEND}:${VERSION}%0APipeline: ${CI_PIPELINE_URL}"
   only:
     variables:
       - $CI_COMMIT_MESSAGE =~ /send notification/
