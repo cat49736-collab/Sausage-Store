@@ -9,6 +9,17 @@ sudo docker rm -f sausage-frontend || true
 
 sudo docker pull "${CI_REGISTRY_IMAGE}/sausage-frontend:${VERSION}"
 
+# если порт 80 уже занят другим контейнером — удалим его
+OLD_FRONT_IDS=$(sudo docker ps -q --filter publish=80)
+if [ -n "${OLD_FRONT_IDS}" ]; then
+  sudo docker rm -f ${OLD_FRONT_IDS} || true
+fi
+
+# если порт 80 занят системным nginx/apache — остановим
+sudo systemctl stop nginx || true
+sudo systemctl stop apache2 || true
+sudo systemctl stop httpd || true
+
 # Немного ждём появления backend-контейнера.
 # Даже если он ещё не поднялся, frontend потом всё равно перезапустится благодаря --restart=always.
 for i in $(seq 1 15); do

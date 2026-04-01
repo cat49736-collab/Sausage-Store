@@ -72,11 +72,12 @@ sonarqube-backend-sast:
     - mkdir -p $LOG_PATH $REPORT_PATH
     - cd backend
     - |
-      mvn -B sonar:sonar \
+      mvn -B clean package sonar:sonar \
       -DskipTests=true \
       -DskipITs=true \
       -Drevision=${VERSION} \
       -Dmaven.repo.local=${MAVEN_REPO_PATH} \
+      -Dsonar.java.binaries=target/classes \
       -Dsonar.projectKey=${SONAR_PROJECT_KEY_BACK} \
       -Dsonar.host.url=${SONARQUBE_URL} \
       -Dsonar.login=${SONAR_LOGIN_BACK} \
