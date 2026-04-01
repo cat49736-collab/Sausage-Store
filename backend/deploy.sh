@@ -7,9 +7,9 @@ sudo docker pull ${CI_REGISTRY_IMAGE}/sausage-backend:${VERSION}
 sudo docker run -d \
      --name sausage-backend \
      --restart unless-stopped \
-     --env SPRING_DATASOURCE_URL="${SPRING_DATASOURCE_URL}?ssl=required&sslmode=required" \
+     --env SPRING_DATASOURCE_URL="${SPRING_DATASOURCE_URL}?sslmode=require" \
      --env SPRING_DATASOURCE_USERNAME="${SPRING_DATASOURCE_USERNAME}" \
      --env SPRING_DATASOURCE_PASSWORD="${SPRING_DATASOURCE_PASSWORD}" \
-     --env SPRING_DATA_MONGODB_URI="${SPRING_DATA_MONGODB_URI}?tls=required&replicaSet=rs01" \
+     --env SPRING_DATA_MONGODB_URI="${SPRING_DATA_MONGODB_URI}?tls=trued&replicaSet=rs01" \
      --network=sausage_network \
      "${CI_REGISTRY_IMAGE}/sausage-backend:${VERSION}" 
