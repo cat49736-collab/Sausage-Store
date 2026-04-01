@@ -1,8 +1,6 @@
 #!/bin/bash
 set -xe
 
-NGINX_CONF="/tmp/default.conf"
-
 sudo docker login -u "${CI_REGISTRY_USER}" -p "${CI_REGISTRY_PASSWORD}" "${CI_REGISTRY}"
 
 sudo docker network create -d bridge sausage_network || true
@@ -22,12 +20,12 @@ for i in $(seq 1 15); do
   sleep 2
 done
 
-test -f ${NGINX_CONF}
+test -f /tmp/default.conf
 
 sudo docker run -d \
   --name sausage-frontend \
   --restart=always \
   -p 80:80 \
   --network=sausage_network \
-  -v "${NGINX_CONF}:/etc/nginx/conf.d/default.conf:ro" \
+  -v /tmp/default.conf:/etc/nginx/conf.d/default.conf:ro \
   "${CI_REGISTRY_IMAGE}/sausage-frontend:${VERSION}"

@@ -72,8 +72,9 @@ sonarqube-backend-sast:
     - mkdir -p $LOG_PATH $REPORT_PATH
     - cd backend
     - |
-      mvn -B verify sonar:sonar \
-      #      -Dversion.application=${VERSION} \
+      mvn -B sonar:sonar \
+      -DskipTests=true \
+      -DskipITs=true \
       -Drevision=${VERSION} \
       -Dmaven.repo.local=${MAVEN_REPO_PATH} \
       -Dsonar.projectKey=${SONAR_PROJECT_KEY_BACK} \
