@@ -7,18 +7,25 @@ sudo docker network create -d bridge sausage_network || true
 
 sudo docker rm -f sausage-frontend || true
 
-sudo docker pull "${CI_REGISTRY_IMAGE}/sausage-frontend:${VERSION}"
-
-# если порт 80 уже занят другим контейнером — удалим его
-OLD_FRONT_IDS=$(sudo docker ps -q --filter publish=80)
-if [ -n "${OLD_FRONT_IDS}" ]; then
-  sudo docker rm -f ${OLD_FRONT_IDS} || true
+# Удаляем любые контейнеры, которые уже пробросили хостовый 80 порт
+PORT80_CONTAINERS=$(sudo docker ps --format '{{.ID}} {{.Ports}}' | awk '/0\.0\.0\.0:80->|:::80->/ {print $1}')
+if [ -n "${PORT80_CONTAINERS}" ]; then
+  sudo docker rm -f ${PORT80_CONTAINERS} || true
 fi
 
 # если порт 80 занят системным nginx/apache — остановим
 sudo systemctl stop nginx || true
 sudo systemctl stop apache2 || true
 sudo systemctl stop httpd || true
+
+# Если порт всё ещё занят — покажем кем и аварийно завершимся
+if sudo ss -ltnp | grep -q ':80 '; then
+  echo "Порт 80 всё ещё занят:"
+  sudo ss -ltnp | grep ':80 ' || true
+  exit 1
+fi
+
+sudo docker pull "${CI_REGISTRY_IMAGE}/sausage-frontend:${VERSION}"
 
 # Немного ждём появления backend-контейнера.
 # Даже если он ещё не поднялся, frontend потом всё равно перезапустится благодаря --restart=always.
