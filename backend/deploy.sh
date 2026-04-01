@@ -12,4 +12,4 @@ sudo docker run --rm -d \
      --env SPRING_DATASOURCE_PASSWORD="${SPRING_DATASOURCE_PASSWORD}" \
      --env SPRING_DATA_MONGODB_URI="${SPRING_DATA_MONGODB_URI}?tls=true&replicaSet=rs01" \
      --network=sausage_network \
-     "${CI_REGISTRY_IMAGE}"/sausage-backend:${VERSION}" 
+     "${CI_REGISTRY_IMAGE}/sausage-backend:${VERSION}" 
