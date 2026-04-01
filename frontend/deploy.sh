@@ -22,7 +22,7 @@ for i in $(seq 1 15); do
   sleep 2
 done
 
-test -f "${NGINX_CONF}"
+test -f ${NGINX_CONF}
 
 sudo docker run -d \
   --name sausage-frontend \

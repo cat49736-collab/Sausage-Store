@@ -4,7 +4,7 @@ sudo docker login -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD} ${CI_REGISTR
 sudo docker network create -d bridge sausage_network || true
 sudo docker rm -f sausage-backend || true
 sudo docker pull ${CI_REGISTRY_IMAGE}/sausage-backend:${VERSION}
-sudo docker run --rm -d \
+sudo docker run -d \
      --name sausage-backend \
      --restart unless-stopped \
      --env SPRING_DATASOURCE_URL="${SPRING_DATASOURCE_URL}?ssl=true&sslmode=verify-full" \

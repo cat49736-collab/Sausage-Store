@@ -144,4 +144,3 @@ telegram-notification-backend:
   needs:
     - job: deploy-backend
       artifacts: false
-
