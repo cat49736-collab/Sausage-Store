@@ -115,4 +115,3 @@ telegram-notification-frontend:
   needs:
     - job: deploy-frontend
       artifacts: false
-
