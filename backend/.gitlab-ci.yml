@@ -40,6 +40,9 @@ build-backend:
 #--------------------------------
 semgrep-sast:
   stage: test
+  image: returntocorp/semgrep:latest
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "parent_pipeline"'
   script:
     - semgrep scan --config auto --gitlab-sast --output gl-sast-report.json backend
   artifacts:
