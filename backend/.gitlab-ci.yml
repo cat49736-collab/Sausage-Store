@@ -2,6 +2,9 @@ workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "parent_pipeline"
 
+include:
+  - template: Jobs/Dependency-Scanning.gitlab-ci.yml
+
 stages:
   - build
   - test
@@ -14,7 +17,8 @@ variables:
   MAVEN_REPO_PATH: ${CI_PROJECT_DIR}/.m2/repository
   JAVA_OPTS: -XX:MaxRAMPercentage=90 # для того, чтобы Maven не съел всю свободную оперативку
   DOCKER_IMAGE_BACKEND: ${CI_REGISTRY_IMAGE}/sausage-backend
-
+  AST_ENABLE_MR_PIPELINES: "true"
+  
 cache:
   key: maven-cache
   paths:
