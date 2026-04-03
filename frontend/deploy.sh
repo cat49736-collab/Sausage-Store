@@ -1,28 +1,44 @@
-#! /bin/bash
+#!/bin/bash
+set -xe
 
-#Если свалится одна из команд, рухнет и весь скрипт
-set -euo pipefail
+sudo docker login -u "${CI_REGISTRY_USER}" -p "${CI_REGISTRY_PASSWORD}" "${CI_REGISTRY}"
 
-#Перезаливаем дескриптор сервиса на ВМ для деплоя
-sudo mkdir -p /var/www-data
-sudo cp -rf "$HOME/frontend.service" /etc/systemd/system/frontend.service
+sudo docker network create -d bridge sausage_network || true
 
-#Переносим артефакт в нужную папку
-curl --fail --show-error --location \
-  -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
-  -o sausage-store.tar.gz \
-  "${NEXUS_REPO_URL}/repository/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz"
+sudo docker rm -f sausage-frontend || true
 
-file sausage-store.tar.gz
-tar -tzf sausage-store.tar.gz >/dev/null
+# Удаляем любые контейнеры, которые уже пробросили хостовый 80 порт
+PORT80_CONTAINERS=$(sudo docker ps --format '{{.ID}} {{.Ports}}' | awk '/0\.0\.0\.0:80->|:::80->/ {print $1}')
+if [ -n "${PORT80_CONTAINERS}" ]; then
+  sudo docker rm -f ${PORT80_CONTAINERS} || true
+fi
 
-sudo rm -rf /var/www-data/frontend
-sudo tar -xzf ./sausage-store.tar.gz -C /var/www-data
-sudo chown -R frontend:frontend /var/www-data/frontend
+# Если порт всё ещё занят — покажем кем и аварийно завершимся
+if sudo ss -ltnp | grep -q ':80 '; then
+  echo "Порт 80 всё ещё занят:"
+  sudo ss -ltnp | grep ':80 ' || true
+  exit 1
+fi
 
-#Обновляем конфиг systemd с помощью рестарта
-sudo systemctl daemon-reload
+sudo docker pull "${CI_REGISTRY_IMAGE}/sausage-frontend:${VERSION}"
 
-#Перезапускаем сервис сосисочной
-sudo systemctl restart frontend.service
-sudo systemctl status frontend.service --no-pager
+# Немного ждём появления backend-контейнера.
+# Даже если он ещё не поднялся, frontend потом всё равно перезапустится благодаря --restart=always.
+for i in $(seq 1 15); do
+  if sudo docker inspect sausage-backend >/dev/null 2>&1; then
+    echo "sausage-backend найден"
+    break
+  fi
+  echo "ожидание sausage-backend..."
+  sleep 2
+done
+
+test -f /tmp/frontend/default.conf
+
+sudo docker run -d \
+  --name sausage-frontend \
+  --restart=always \
+  -p 80:80 \
+  --network=sausage_network \
+  -v /tmp/frontend/default.conf:/etc/nginx/conf.d/default.conf:ro \
+  "${CI_REGISTRY_IMAGE}/sausage-frontend:${VERSION}"
