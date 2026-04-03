@@ -13,17 +13,17 @@ if [ -n "${PORT80_CONTAINERS}" ]; then
   sudo docker rm -f ${PORT80_CONTAINERS} || true
 fi
 
+# если порт 80 занят системным nginx/apache — остановим
+sudo systemctl stop nginx || true
+sudo systemctl stop apache2 || true
+sudo systemctl stop httpd || true
+
 # Если порт всё ещё занят — покажем кем и аварийно завершимся
 if sudo ss -ltnp | grep -q ':80 '; then
   echo "Порт 80 всё ещё занят:"
   sudo ss -ltnp | grep ':80 ' || true
   exit 1
 fi
-
-# если порт 80 занят системным nginx/apache — остановим
-sudo systemctl stop nginx || true
-sudo systemctl stop apache2 || true
-sudo systemctl stop httpd || true
 
 sudo docker pull "${CI_REGISTRY_IMAGE}/sausage-frontend:${VERSION}"
 
@@ -38,7 +38,7 @@ for i in $(seq 1 15); do
   sleep 2
 done
 
-test -f /tmp/frontend/default.conf
+test -f /home/${DEV_USER}/frontend/default.conf
 
 sudo docker run -d \
   --name sausage-frontend \

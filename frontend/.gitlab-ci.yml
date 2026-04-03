@@ -85,7 +85,7 @@ deploy-frontend:
     - echo "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts
     - chmod 644 ~/.ssh/known_hosts
   script:
-    - ssh ${DEV_USER}@${DEV_HOST} "mkdir -p /home/${DEV_USER}/frontend"
+    - ssh ${DEV_USER}@${DEV_HOST} "rm -rf /home/${DEV_USER}/frontend && mkdir -p /home/${DEV_USER}/frontend"
     - scp ./frontend/default.conf ${DEV_USER}@${DEV_HOST}:/home/${DEV_USER}/frontend/default.conf
     - envsubst < ./frontend/deploy.sh | ssh "${DEV_USER}@${DEV_HOST}" "bash -s"
   environment:
@@ -105,4 +105,3 @@ telegram-notification-frontend:
   needs:
     - job: deploy-frontend
       artifacts: false
-
