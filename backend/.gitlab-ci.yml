@@ -1,57 +1,55 @@
-workflow:
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "parent_pipeline"
-
 stages:
   - build
   - test
+  - notify
   - release
   - deploy
-  - notify
 
 variables:
   VERSION: 1.0.${CI_PIPELINE_ID}
   MAVEN_REPO_PATH: ${CI_PROJECT_DIR}/.m2/repository
   JAVA_OPTS: -XX:MaxRAMPercentage=90 # для того, чтобы Maven не съел всю свободную оперативку
-  DOCKER_IMAGE_BACKEND: ${CI_REGISTRY_IMAGE}/sausage-backend
-  
+
 cache:
-  key: maven-cache
   paths:
     - ${CI_PROJECT_DIR}/.m2/repository
 
 build-backend:
   stage: build
-  image:
-    name: gcr.io/kaniko-project/executor:v1.23.2-debug
-    entrypoint: [""]
-  # переменные CI_REGISTRY_USER, CI_REGISTRY_PASSWORD, CI_REGISTRY генерятся Гитлабом, их задавать не надо
+  variables:
+    SPRING_FLYWAY_ENABLED: "false"
+    LOG_PATH: "/tmp/sausage-store/logs"
+    REPORT_PATH: "/tmp/sausage-store/reports"
   script:
-    - echo "test"
-    - /kaniko/executor
-      --context "${CI_PROJECT_DIR}/backend"
-      --dockerfile "${CI_PROJECT_DIR}/backend/Dockerfile"
-      --destination "${CI_REGISTRY_IMAGE}/sausage-backend:$CI_COMMIT_SHA"
-      --build-arg VERSION=$VERSION
-      --cache=true
+    - mkdir -p "$LOG_PATH" "$REPORT_PATH"
+    - cd backend
+    - mvn -B clean package -Drevision=${VERSION} -Dmaven.repo.local=${MAVEN_REPO_PATH}
+  only:
+    changes:
+      - backend/**/*
+  artifacts:
+    paths:
+      - backend/target/*.jar
+  cache:
+    key: maven-cache
+    paths:
+      - ${CI_PROJECT_DIR}/.m2/repository
+    policy: pull-push
     
 #--------------------------------
 #      Gitlab SAST (Semgrep)
 #--------------------------------
 semgrep-sast:
   stage: test
-  image: returntocorp/semgrep:latest
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "parent_pipeline"'
-  script:
-    - semgrep scan --config auto --gitlab-sast --output gl-sast-report.json backend
+  variables:
+    SAST_SCANNER: "semgrep"
+    SEMGREP_RULE_CONFIGS: "auto"
+    COMPILE: "false" 
+    SAST_JAVA_VERSION: "11"
+    MAVEN_REPO_PATH: "${CI_PROJECT_DIR}/.m2/repository"
   artifacts:
-    when: always
     reports:
       sast: gl-sast-report.json
-    paths:
-      - gl-sast-report.json
-  allow_failure: true
   needs:
     - job: build-backend
       artifacts: true
@@ -66,73 +64,86 @@ sonarqube-backend-sast:
     SPRING_FLYWAY_ENABLED: "false"
     LOG_PATH: "/tmp/sausage-store/logs"
     REPORT_PATH: "/tmp/sausage-store/reports"
-  needs:
-    - job: build-backend
-      artifacts: true
   script:
-    - mkdir -p $LOG_PATH $REPORT_PATH
+    - mkdir -p "$LOG_PATH" "$REPORT_PATH"
     - cd backend
     - |
-      mvn -B clean package sonar:sonar \
-      -DskipTests=true \
-      -DskipITs=true \
+      mvn -B verify sonar:sonar \
       -Drevision=${VERSION} \
       -Dmaven.repo.local=${MAVEN_REPO_PATH} \
-      -Dsonar.java.binaries=target/classes \
       -Dsonar.projectKey=${SONAR_PROJECT_KEY_BACK} \
       -Dsonar.host.url=${SONARQUBE_URL} \
       -Dsonar.login=${SONAR_LOGIN_BACK} \
       -Dsonar.projectName=${SONAR_PROJECT_KEY_BACK} \
       -Dsonar.qualitygate.wait=true
-
-release-backend:
-  stage: release
-  variables:
-    GIT_STRATEGY: none
-  image:
-    name: gcr.io/go-containerregistry/crane:debug
-    entrypoint: [ "" ]
-  cache: [ ]
-  before_script:
-    - crane auth login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-  script:
-    - crane tag $DOCKER_IMAGE_BACKEND:$CI_COMMIT_SHA $VERSION
-    - |
-      if [ $CI_COMMIT_BRANCH = "main" ]; then
-        crane tag $DOCKER_IMAGE_BACKEND:$CI_COMMIT_SHA latest
-      fi
   needs:
-    - job: sonarqube-backend-sast
-      
-deploy-backend:
-  stage: deploy
-  image: alpine:3.18
-  needs:
-    - job: release-backend
-  before_script:
-    - apk add --no-cache openssh-client bash gettext
-    - mkdir -p ~/.ssh
-    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
-    - chmod 600 ~/.ssh/id_rsa
-    - echo "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts
-    - chmod 644 ~/.ssh/known_hosts
-# подставим переменные в скрипт deploy.sh и выполним его на целевом хосте, где развернем сосисочный бэкенд    
-  script:
-    - envsubst < ./backend/deploy.sh | ssh "${DEV_USER}@${DEV_HOST}" "bash -s"
-  environment:
-    name: production-backend
-    url: http://${DEV_HOST}:8080
-
+    - job: build-backend
+      artifacts: true
+  cache:
+    key: maven-cache
+    paths:
+      - ${CI_PROJECT_DIR}/.m2/repository
+    policy: pull
+        
 telegram-notification-backend:
   stage: notify
   script:
     - |
       curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
         -d chat_id=$TELEGRAM_CHAT_ID \
-        --data-urlencode text="✅ Backend успешно собран, опубликован и задеплоен \ Версия: ${VERSION} \ Образ: ${DOCKER_IMAGE_BACKEND}:${VERSION} \ Pipeline: ${CI_PIPELINE_URL}"
+        -d text="✅ Сборка backend завершена успешно! Артефакт доступен по ссылке: $CI_PROJECT_URL/-/jobs/artifacts/$CI_COMMIT_SHA/download?job=build-backend"
   only:
     variables:
       - $CI_COMMIT_MESSAGE =~ /send notification/
+    changes:
+      - backend/**/*
   needs:
-    - job: deploy-backend
+    - job: sonarqube-backend-sast
+      artifacts: true
+
+release-backend:
+  stage: release
+  script:
+    - cd backend
+    - mvn -B deploy -DskipTests -s settings.xml -Drevision=${VERSION} -Dmaven.repo.local=${MAVEN_REPO_PATH}
+  only:
+    changes:
+      - backend/**/*
+  needs:
+    - job: sonarqube-backend-sast
       artifacts: false
+      
+deploy-backend:
+  stage: deploy
+  image: alpine:latest
+  needs:
+    - job: release-backend
+      artifacts: true
+  before_script:
+    - apk add --no-cache openssh-client
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    - echo "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts
+    - chmod 644 ~/.ssh/known_hosts
+  script:
+    - cd backend
+    - scp backend.service ${DEV_USER}@${DEV_HOST}:/home/${DEV_USER}/backend.service
+    - |
+      ssh ${DEV_USER}@${DEV_HOST} "
+        export DB_PASSWORD='${DB_PASSWORD}';
+        export VERSION='${VERSION}';
+        export NEXUS_REPO_URL='${NEXUS_REPO_URL}';
+        export NEXUS_REPO_BACKEND_NAME='${NEXUS_REPO_BACKEND_NAME}';
+        export NEXUS_REPO_USER='${NEXUS_REPO_USER}';
+        export NEXUS_REPO_PASS='${NEXUS_REPO_PASS}';
+        bash -s
+      " < deploy.sh
+ 
+  environment:
+    name: production-backend
+    url: http://${DEV_HOST}:8080
+  only:
+    changes:
+      - backend/**/*
+
