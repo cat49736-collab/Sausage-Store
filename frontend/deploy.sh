@@ -13,11 +13,6 @@ if [ -n "${PORT80_CONTAINERS}" ]; then
   sudo docker rm -f ${PORT80_CONTAINERS} || true
 fi
 
-# если порт 80 занят системным nginx/apache — остановим
-sudo systemctl stop nginx || true
-sudo systemctl stop apache2 || true
-sudo systemctl stop httpd || true
-
 # Если порт всё ещё занят — покажем кем и аварийно завершимся
 if sudo ss -ltnp | grep -q ':80 '; then
   echo "Порт 80 всё ещё занят:"
