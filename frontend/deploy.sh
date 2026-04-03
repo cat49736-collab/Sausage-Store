@@ -33,12 +33,12 @@ for i in $(seq 1 15); do
   sleep 2
 done
 
-test -f /tmp/frontend/default.conf
+test -f /home/${DEV_USER}/frontend/default.conf
 
 sudo docker run -d \
   --name sausage-frontend \
   --restart=always \
   -p 80:80 \
   --network=sausage_network \
-  -v /tmp/frontend/default.conf:/etc/nginx/conf.d/default.conf:ro \
+  -v /home/${DEV_USER}/frontend/default.conf:/etc/nginx/conf.d/default.conf:ro \
   "${CI_REGISTRY_IMAGE}/sausage-frontend:${VERSION}"
