@@ -20,6 +20,11 @@ if sudo ss -ltnp | grep -q ':80 '; then
   exit 1
 fi
 
+# если порт 80 занят системным nginx/apache — остановим
+sudo systemctl stop nginx || true
+sudo systemctl stop apache2 || true
+sudo systemctl stop httpd || true
+
 sudo docker pull "${CI_REGISTRY_IMAGE}/sausage-frontend:${VERSION}"
 
 # Немного ждём появления backend-контейнера.
