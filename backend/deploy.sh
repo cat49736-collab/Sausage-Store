@@ -7,6 +7,7 @@ sudo docker pull ${CI_REGISTRY_IMAGE}/sausage-backend:${VERSION}
 sudo docker run -d \
      --name sausage-backend \
      --restart unless-stopped \
+     --env SPRING_CLOUD_VAULT_TOKEN=${SPRING_CLOUD_VAULT_TOKEN} \
      --env SPRING_DATASOURCE_URL="${SPRING_DATASOURCE_URL}?sslmode=require" \
      --env SPRING_DATASOURCE_USERNAME="${SPRING_DATASOURCE_USERNAME}" \
      --env SPRING_DATASOURCE_PASSWORD="${SPRING_DATASOURCE_PASSWORD}" \
