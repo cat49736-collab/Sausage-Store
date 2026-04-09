@@ -28,7 +28,7 @@ build-backend-report:
       --context "${CI_PROJECT_DIR}/backend-report"
       --dockerfile "${CI_PROJECT_DIR}/backend-report/Dockerfile"
       --destination "${DOCKER_IMAGE_BACKEND_REPORT}:${CI_COMMIT_SHA}"
-      --build-arg VERSION=${VERSION}
+      --build-arg VERSION="${VERSION}"
       --cache=true
 
 test-backend-report:
@@ -62,10 +62,12 @@ release-backend-report:
   before_script:
     - crane auth login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
   script:
-    - crane tag ${DOCKER_IMAGE_BACKEND_REPORT}:${CI_COMMIT_SHA} ${VERSION}
+  - echo "VERSION=[$VERSION]"
+  - test "$VERSION" != '${VERSION}'
+  - crane tag "${DOCKER_IMAGE_BACKEND_REPORT}:${CI_COMMIT_SHA}" "${VERSION}"
     - |
       if [ "${CI_COMMIT_BRANCH}" = "main" ]; then
-        crane tag ${DOCKER_IMAGE_BACKEND_REPORT}:${CI_COMMIT_SHA} latest
+        crane tag "${DOCKER_IMAGE_BACKEND_REPORT}:${CI_COMMIT_SHA}" latest
       fi
   needs:
     - build-backend-report

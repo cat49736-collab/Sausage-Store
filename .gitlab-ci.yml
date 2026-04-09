@@ -9,7 +9,7 @@ stages:
   - module-pipelines
 
 variables:
-  VERSION: 1.0.${CI_PIPELINE_ID}
+  VERSION: "1.0.${CI_PIPELINE_ID}"
 
 frontend:
   stage: module-pipelines
@@ -17,8 +17,8 @@ frontend:
     include:
       - local: "/frontend/.gitlab-ci.yml"
     strategy: depend
-  variables:
-    VERSION: ${VERSION}
+    forward:
+      pipeline_variables: true
   rules:
     - changes:
         - frontend/**/*
@@ -31,8 +31,8 @@ backend:
     include:
       - local: "/backend/.gitlab-ci.yml"
     strategy: depend
-  variables:
-    VERSION: ${VERSION}
+    forward:
+      pipeline_variables: true
   rules:
     - changes:
         - backend/**/*
@@ -45,8 +45,8 @@ backend-report:
     include:
       - local: "/backend-report/.gitlab-ci.yml"
     strategy: depend
-  variables:
-    VERSION: ${VERSION}
+    forward:
+      pipeline_variables: true
   rules:
     - changes:
         - backend-report/**/*
