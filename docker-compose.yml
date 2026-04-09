@@ -1,0 +1,42 @@
+services:
+  backend:
+    image: ${CI_REGISTRY_IMAGE}/sausage-backend:${BACKEND_VERSION}
+    container_name: sausage-store-backend
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}?sslmode=require
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+      SPRING_DATA_MONGODB_URI: ${REPORTS_MONGODB_URI}?tls=true
+    networks:
+      - sausage-store
+
+  backend-report:
+    image: ${CI_REGISTRY_IMAGE}/sausage-backend-report:${BACKEND_REPORT_VERSION}
+    container_name: sausage-store-backend-report
+    restart: unless-stopped
+    build:
+      context: ./backend-report
+      dockerfile: Dockerfile
+      args:
+        VERSION: ${BACKEND_REPORT_VERSION}
+    environment:
+      PORT: "8080"
+      DB: ${REPORTS_MONGODB_URI}?tls=true
+    networks:
+      - sausage-store
+
+  frontend:
+    image: ${CI_REGISTRY_IMAGE}/sausage-frontend:${FRONTEND_VERSION}
+    container_name: sausage-store-frontend
+    depends_on:
+      - backend
+      - backend-report
+    ports:
+      - "80:80"
+    networks:
+      - sausage-store
+
+networks:
+  sausage-store:
+    driver: bridge
