@@ -65,10 +65,10 @@ release-backend-report:
   - echo "VERSION=[$VERSION]"
   - test "$VERSION" != '${VERSION}'
   - crane tag "${DOCKER_IMAGE_BACKEND_REPORT}:${CI_COMMIT_SHA}" "${VERSION}"
-    - |
-      if [ "${CI_COMMIT_BRANCH}" = "main" ]; then
-        crane tag "${DOCKER_IMAGE_BACKEND_REPORT}:${CI_COMMIT_SHA}" latest
-      fi
+  - |
+    if [ "${CI_COMMIT_BRANCH}" = "main" ]; then
+      crane tag "${DOCKER_IMAGE_BACKEND_REPORT}:${CI_COMMIT_SHA}" latest
+    fi
   needs:
     - build-backend-report
     - test-backend-report

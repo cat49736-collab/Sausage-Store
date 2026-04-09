@@ -97,11 +97,11 @@ release-backend:
   script:
   - echo "VERSION=[$VERSION]"
   - test "$VERSION" != '${VERSION}'
-  - crane tag "${DOCKER_IMAGE_BACKEND}:${CI_COMMIT_SHA}" "{$VERSION}"
-    - |
-      if [ $CI_COMMIT_BRANCH = "main" ]; then
-        crane tag "${DOCKER_IMAGE_BACKEND}:${CI_COMMIT_SHA}" latest
-      fi
+  - crane tag "${DOCKER_IMAGE_BACKEND}:${CI_COMMIT_SHA}" "${VERSION}"
+  - |
+    if [ $CI_COMMIT_BRANCH = "main" ]; then
+      crane tag "${DOCKER_IMAGE_BACKEND}:${CI_COMMIT_SHA}" latest
+    fi
   needs:
     - job: sonarqube-backend-sast
       

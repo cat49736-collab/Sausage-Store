@@ -67,10 +67,10 @@ release-frontend:
   - echo "VERSION=[$VERSION]"
   - test "$VERSION" != '${VERSION}'
   - crane tag "${DOCKER_IMAGE_FRONTEND}:${CI_COMMIT_SHA}" "${VERSION}"
-    - |
-      if [ "$CI_COMMIT_BRANCH" = "main" ]; then
-        crane tag "${DOCKER_IMAGE_FRONTEND}:${CI_COMMIT_SHA}" latest
-      fi
+  - |
+    if [ "$CI_COMMIT_BRANCH" = "main" ]; then
+      crane tag "${DOCKER_IMAGE_FRONTEND}:${CI_COMMIT_SHA}" latest
+    fi
       
 deploy-frontend:
   stage: deploy
