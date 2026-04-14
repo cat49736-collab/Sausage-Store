@@ -7,9 +7,11 @@ x-backend-common: &backend-common
     SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}?sslmode=require
     SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
     SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
-    SPRING_DATA_MONGODB_URI: ${REPORTS_MONGODB_URI}?tls=true
+    REPORT_PATH: "/tmp/sausage-store/reports"
+    LOG_PATH: "/tmp/sausage-store/logs"
     VIRTUAL_HOST: "backend"
     VIRTUAL_PORT: "8080"
+    MANAGEMENT_HEALTH_MONGO_ENABLED: "false"
   healthcheck:
     test: ["CMD-SHELL", "curl --fail --silent http://localhost:8080/actuator/health || exit 1"]
     interval: 10s
