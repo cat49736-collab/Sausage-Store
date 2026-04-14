@@ -17,6 +17,8 @@ FROM bellsoft/liberica-runtime-container:jre-17-slim-musl
 ARG VERSION
 WORKDIR /app
 
+RUN apk add --no-cache curl
+
 COPY --from=builder /usr/src/app/YandexInternalRootCA.crt .
 RUN keytool -importcert -file YandexInternalRootCA.crt \
     -alias yandex -cacerts -storepass changeit -noprompt \

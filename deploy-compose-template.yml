@@ -29,8 +29,3 @@
       SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
       REPORTS_MONGODB_URI=${REPORTS_MONGODB_URI}
       EOF
-  script:
-    - docker --context sausage-vm compose --env-file deploy.env -f docker-compose.yml pull frontend backend backend-report || true
-    - docker --context sausage-vm compose --env-file deploy.env -f docker-compose.yml up -d --build --remove-orphans --scale backend=3 frontend backend backend-report
-    - docker --context sausage-vm compose --env-file deploy.env -f docker-compose.yml ps
-    - docker --context sausage-vm compose --env-file deploy.env -f docker-compose.yml logs --tail=50 frontend      

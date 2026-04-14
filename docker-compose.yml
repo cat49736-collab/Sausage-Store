@@ -1,18 +1,30 @@
+x-backend-common: &backend-common
+  image: ${CI_REGISTRY_IMAGE}/sausage-backend:${BACKEND_VERSION}
+  restart: unless-stopped
+  expose:
+    - "8080"
+  environment:
+    SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}?sslmode=require
+    SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+    SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+    SPRING_DATA_MONGODB_URI: ${REPORTS_MONGODB_URI}?tls=true
+    VIRTUAL_HOST: "backend"
+    VIRTUAL_PORT: "8080"
+  healthcheck:
+    test: ["CMD-SHELL", "curl --fail --silent http://localhost:8080/actuator/health || exit 1"]
+    interval: 10s
+    timeout: 5s
+    start_period: 30s
+    retries: 12
+  networks:
+    - sausage-store
+
 services:
-  backend:
-    image: ${CI_REGISTRY_IMAGE}/sausage-backend:${BACKEND_VERSION}
-    restart: unless-stopped
-    expose:
-      - "8080"
-    environment:
-      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}?sslmode=require
-      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
-      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
-      SPRING_DATA_MONGODB_URI: ${REPORTS_MONGODB_URI}?tls=true
-      VIRTUAL_HOST: "backend"
-      VIRTUAL_PORT: "8080"
-    networks:
-      - sausage-store
+  backend-blue:
+    <<: *backend-common
+
+  backend-green:
+    <<: *backend-common
 
   backend-report:
     image: ${CI_REGISTRY_IMAGE}/sausage-backend-report:${BACKEND_REPORT_VERSION}
@@ -41,7 +53,8 @@ services:
     volumes:
       - /var/run/docker.sock:/tmp/docker.sock:ro
     depends_on:
-      - backend
+      - backend-blue
+      - backend-green
     ports:
       - "80:80"
     networks:
