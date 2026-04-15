@@ -13,9 +13,11 @@ RUN wget -O  YandexInternalRootCA.crt https://storage.yandexcloud.net/cloud-cert
     && cp "$JAR_FILE" target/sausage-store.jar
 
 # шаг релиза
-FROM bellsoft/liberica-runtime-container:jre-17-slim-musl
+FROM eclipse-temurin:17-jre-alpine
 ARG VERSION
 WORKDIR /app
+
+RUN apk add --no-cache curl
 
 COPY --from=builder /usr/src/app/YandexInternalRootCA.crt .
 RUN keytool -importcert -file YandexInternalRootCA.crt \
