@@ -112,6 +112,35 @@ deploy-backend:
   extends: .deploy-compose-template
   needs:
     - job: release-backend
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_HOST: "tcp://docker:2376"
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
+  before_script:
+    - apk add --no-cache bash openssh-client docker-cli-compose
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    - echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+    - chmod 644 ~/.ssh/known_hosts
+    - docker context rm sausage-vm || true
+    - docker context create sausage-vm --docker "host=ssh://${DEV_USER}@${DEV_HOST}"
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - |
+      cat > deploy.env <<EOF
+      CI_REGISTRY_IMAGE=${CI_REGISTRY_IMAGE}
+      FRONTEND_VERSION=${VERSION}
+      BACKEND_VERSION=${VERSION}
+      BACKEND_REPORT_VERSION=${VERSION}
+      SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
+      REPORTS_MONGODB_URI=${REPORTS_MONGODB_URI}
+      EOF
+  script:
+    - chmod +x backend/deploy-blue-green.sh
+    - ./backend/deploy-blue-green.sh
   environment:
     name: production-backend
     url: http://${DEV_HOST}
@@ -129,4 +158,3 @@ telegram-notification-backend:
   needs:
     - job: deploy-backend
       artifacts: false
-

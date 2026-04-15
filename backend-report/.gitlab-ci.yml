@@ -78,6 +78,10 @@ release-backend-report:
 
 deploy-backend-report:
   extends: .deploy-compose-template
+  script:
+    - docker --context sausage-vm compose --env-file deploy.env -f docker-compose.yml pull backend-report || true
+    - docker --context sausage-vm compose --env-file deploy.env -f docker-compose.yml up -d --build --remove-orphans backend-report
+    - docker --context sausage-vm compose --env-file deploy.env -f docker-compose.yml ps
   needs:
     - release-backend-report
   environment:
