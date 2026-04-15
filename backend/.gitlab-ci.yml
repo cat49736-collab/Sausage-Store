@@ -109,10 +109,7 @@ release-backend:
     - job: sonarqube-backend-sast
       
 deploy-backend:
-  stage: deploy
-  image: docker:27.0.3
-  services:
-    - name: docker:27.0.3-dind
+  extends: .deploy-compose-template
   needs:
     - job: release-backend
   variables:
